@@ -4,17 +4,18 @@ import "./style.css";
 import "@fontsource/open-sans/400.css";
 import "@fontsource/open-sans/600.css";
 import "@fontsource/plus-jakarta-sans/700.css";
-import {LayoutDashboard,Server,Building2,Phone,Workflow,AudioLines,Sparkles,Users,ClipboardList,Settings,PanelLeft,LogOut} from "lucide-react";
+import {LayoutDashboard,Server,Building2,Phone,Workflow,AudioLines,Sparkles,Users,ClipboardList,Settings,PanelLeft,LogOut,Sun,MoonStar,Monitor,Check} from "lucide-react";
 type User={username:string;role:string};
 function App(){
- const [user,setUser]=useState<User|null>(null),[setup,setSetup]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[theme,setTheme]=useState(localStorage.getItem("rex-theme")||"system");
+ const [user,setUser]=useState<User|null>(null),[setup,setSetup]=useState(false),[ready,setReady]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[theme,setTheme]=useState(localStorage.getItem("rex-theme")||"light");
  const [collapsed,setCollapsed]=useState(true),[hovered,setHovered]=useState(false),[mobile,setMobile]=useState(false),[page,setPage]=useState("Dashboard"),[health,setHealth]=useState("Not checked"),[version,setVersion]=useState("Unavailable");
  const [logoFailed,setLogoFailed]=useState(false);
  const brand=<div className="brand">{logoFailed?<strong>Rex Voice Manager</strong>:<img src="/rex-logo.png" alt="Rex Voice Manager" onError={()=>setLogoFailed(true)}/>}</div>;
- const appearance=<select aria-label="Appearance" value={theme} onChange={e=>setTheme(e.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>;
+ const ThemeIcon=theme==="dark"?MoonStar:theme==="system"?Monitor:Sun;
+ const appearance=<details className="theme-picker" onKeyDown={e=>{if(e.key==="Escape"){e.currentTarget.open=false;e.currentTarget.querySelector("summary")?.focus()}}}><summary title="Appearance" aria-label={"Appearance: "+theme}><ThemeIcon size={19}/></summary><div className="theme-options">{[{value:"light",label:"Light",Icon:Sun},{value:"dark",label:"Dark",Icon:MoonStar},{value:"system",label:"System",Icon:Monitor}].map(({value,label,Icon})=><button key={value} type="button" aria-pressed={theme===value} onClick={e=>{setTheme(value);const d=e.currentTarget.closest("details");if(d){d.open=false;d.querySelector("summary")?.focus()}}}><Icon size={17}/><span>{label}</span>{theme===value&&<Check size={15}/>}</button>)}</div></details>;
  async function checkHealth(){try{const r=await fetch("/api/health/ready");setHealth(r.ok?"Connected":"Unavailable");const i=await fetch("/api/info");if(i.status===401){setUser(null);return}setVersion(i.ok?(await i.json()).version:"Unavailable")}catch{setHealth("Unavailable");setVersion("Unavailable")}}
  useEffect(()=>{if(user){void checkHealth()}},[user]);
- useEffect(()=>{document.documentElement.dataset.theme=user?theme:"system";localStorage.setItem("rex-theme",theme)},[theme,user]);
+ useEffect(()=>{document.documentElement.dataset.theme=user?theme:"light";localStorage.setItem("rex-theme",theme)},[theme,user]);
  async function refresh(){try{const r=await fetch("/api/auth/status");if(!r.ok)throw Error();setSetup((await r.json()).setup_required);const m=await fetch("/api/auth/me");setUser(m.ok?await m.json():null);setReady(true)}catch{setError("Application unavailable. Reload to retry.")}}
  useEffect(()=>{void refresh()},[]);
  async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");const f=new FormData(e.currentTarget);try{const r=await fetch("/api/auth/"+(setup?"setup":"login"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:f.get("username"),password:f.get("password"),...(setup?{setup_token:f.get("token")}:{})})});if(!r.ok){const d=await r.json();throw Error(typeof d.detail==="string"?d.detail:"Check your input")}await refresh()}catch(e){setError(e instanceof Error?e.message:"Request failed")}finally{setBusy(false)}}
