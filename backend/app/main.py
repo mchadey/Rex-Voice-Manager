@@ -1,9 +1,19 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends, Request
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from .db import engine
+from .auth import router, current
 
 app = FastAPI(title="Rex Voice Manager", version="0.1.0-alpha", docs_url=None, redoc_url=None, openapi_url=None)
+
+app.include_router(router)
+
+@app.middleware("http")
+async def no_cache(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 @app.get("/api/health/live")
 def live():
@@ -19,5 +29,5 @@ def ready():
     return {"status": "ready", "database": "connected"}
 
 @app.get("/api/info")
-def info():
-    return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "1A", "pbx_integration": "disabled"}
+def info(user=Depends(current)):
+    return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "1B", "pbx_integration": "disabled"}
