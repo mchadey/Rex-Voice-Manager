@@ -4,3 +4,5 @@
 
 /* Blend the light login logo directly into the page, without a white tile. */
 .auth-card>.brand{background:transparent;border:0;box-shadow:none;padding:0;isolation:auto}.auth-card>.brand img{border:0;box-shadow:none;border-radius:0}
+
+@media(max-width:760px){.auth-main{justify-content:flex-start;padding:clamp(28px,8vh,76px) 24px 32px}.auth-card{margin:0 auto;padding:0}.auth-card>.brand{margin-bottom:20px}.auth-card form{gap:14px}}
