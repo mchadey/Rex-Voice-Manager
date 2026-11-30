@@ -30,7 +30,7 @@ jobs:
           docker compose exec -T db pg_restore -l < /tmp/rex-ci.dump
           docker compose exec -T db createdb -U rex rex_restore_test
           docker compose exec -T db pg_restore -U rex -d rex_restore_test --exit-on-error < /tmp/rex-ci.dump
-          docker compose exec -T db psql -U rex -d rex_restore_test -Atc "SELECT version_num FROM alembic_version" | grep -x 0002
+          docker compose exec -T db psql -U rex -d rex_restore_test -Atc "SELECT version_num FROM alembic_version" | grep -x 0003
       - if: failure()
         run: docker compose logs --no-color
       - if: always()
