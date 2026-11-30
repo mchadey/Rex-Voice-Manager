@@ -13,6 +13,8 @@ from .pbx_registry import router as registry_router
 app.include_router(registry_router)
 from .customers import router as customers_router
 app.include_router(customers_router)
+from .extensions import router as extensions_router
+app.include_router(extensions_router)
 
 @app.middleware("http")
 async def no_cache(request: Request, call_next):
@@ -36,4 +38,4 @@ def ready():
 
 @app.get("/api/info")
 def info(user=Depends(current)):
-    return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "2C", "pbx_integration": "registry"}
+    return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "2D", "pbx_integration": "registry"}
