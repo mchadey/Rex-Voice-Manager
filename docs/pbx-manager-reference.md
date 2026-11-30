@@ -1,0 +1,25 @@
+# Standalone PBX Manager reference
+
+HT-PBX-Manager is a living functional reference, not a runtime dependency. Before each RVM phase, inspect current upstream branches and relevant diffs, record reviewed commit SHAs, classify changes as adopt/adapt/defer/reject, and add regression coverage. Never modify the reference repository or production PBX systems as part of RVM work. Preserve RVM's separate architecture, credentials, branding, database and deployment. Uncommitted local changes require user-provided diffs or a pushed branch.
+
+## Baseline review (2026-11-30)
+
+Commit-history review only; implementation parity and runtime behavior not verified.
+
+- feature/ui-modernization: c251b60a16ed6ecebe9574565e56bf989fa5222b
+- feature/tenant-management: 8d54a069d6117d869e7825aec14a547a31980910
+- feature/demo-live-provisioning and feature/unified-customer-portal: a349a69ee359c3e9b39b0357e052fd52e1c55383
+- feature/pbx-connector-onboarding: 9e253799d009c505515f3cf0dd90da2a5e543436
+
+## Roadmap additions
+
+- 2D follow-up: read-only extension forwarding and Follow Me discovery; inspect native schema and grants first.
+- 2E.2: review typed routing references, consolidated IVR editors, nested menus and destination validation before implementation.
+- 2E.5/6: native Canadian holiday presets, protected schedule rules, native ordering and routing relationships.
+- 2E.7: business-name hierarchy, customer workspace and routing navigation. Retain disabled-domain visibility in RVM unless a deliberate product decision changes it.
+- 2G: regression tests, tenant isolation and connector privilege/firewall review.
+- 3: validated Excel/JSON draft import, leading zeros, bounded uploads, forwarding and Follow Me conflict validation, revision checks, voicemail delivery, approved native greeting registration/recovery, scoped writer/editor and preflight.
+- 4: separate member branches in call-flow diagrams.
+- 6/7: connector onboarding dry-run, rollback and firewall safeguards.
+
+All Phase 2 discovery remains read-only. Do not introduce write access early merely to match upstream. Existing accepted functionality must be regression-tested after adaptations. Review actual code and native schema before implementing each item; commit messages alone are not sufficient evidence of correctness.
