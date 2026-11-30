@@ -23,7 +23,10 @@ services:
         condition: service_healthy
   api:
     build: ./backend
-    environment: *db_env
+    environment:
+      <<: *db_env
+      RVM_ORIGIN: ${RVM_ORIGIN:?Set RVM_ORIGIN}
+      RVM_SETUP_TOKEN: ${RVM_SETUP_TOKEN:?Set RVM_SETUP_TOKEN}
     depends_on:
       migrate:
         condition: service_completed_successfully
