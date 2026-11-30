@@ -7,6 +7,8 @@ from .auth import router, current
 app = FastAPI(title="Rex Voice Manager", version="0.1.0-alpha", docs_url=None, redoc_url=None, openapi_url=None)
 
 app.include_router(router)
+from .pbx import router as pbx_router
+app.include_router(pbx_router)
 
 @app.middleware("http")
 async def no_cache(request: Request, call_next):
@@ -30,4 +32,4 @@ def ready():
 
 @app.get("/api/info")
 def info(user=Depends(current)):
-    return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "1B", "pbx_integration": "disabled"}
+    return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "2A", "pbx_integration": "probe_only"}
