@@ -1,0 +1,40 @@
+"""Internal connector contract; transport selection is never supplied by API callers."""
+from typing import Protocol
+from uuid import UUID
+from fastapi import HTTPException
+from . import postgres_adapter
+from .db import engine
+from .pbx_registry import get_row
+
+class Connector(Protocol):
+    def customers(self, row, domain: UUID | None = None): ...
+    def extensions(self, row, domain: UUID | None = None, extension: UUID | None = None): ...
+    def ring_groups(self, row, domain: UUID, group: UUID | None = None): ...
+    def ivrs(self, row, domain: UUID): ...
+
+def select_connector(row) -> Connector:
+    if not row["enabled"]:
+        raise HTTPException(409,"Server is disabled")
+    if row.get("connection_type","postgres") != "postgres":
+        raise HTTPException(503,"Unsupported connector")
+    return postgres_adapter
+
+def _run(row, operation):
+    result=operation(select_connector(row))
+    with engine.connect() as db:
+        latest=get_row(db,row["id"])
+    if not latest["enabled"] or latest["revision"]!=row["revision"]:
+        raise HTTPException(409,"Server configuration changed; refresh")
+    return result
+
+def customers(row,domain=None):
+    return _run(row,lambda c:c.customers(row,domain))
+
+def extensions(row,domain=None,extension=None):
+    return _run(row,lambda c:c.extensions(row,domain,extension))
+
+def ring_groups(row,domain,group=None):
+    return _run(row,lambda c:c.ring_groups(row,domain,group))
+
+def ivrs(row,domain):
+    return _run(row,lambda c:c.ivrs(row,domain))
