@@ -22,7 +22,7 @@ def connection(row):
             with psycopg.connect(host=row["host"],port=5432,dbname="fusionpbx",
                 user="rvm_reader",password=password,sslmode="verify-full",
                 sslrootcert=cert.name,connect_timeout=5,
-                options="-c default_transaction_read_only=on -c default_transaction_isolation=repeatable\\ read -c statement_timeout=5000 -c idle_in_transaction_session_timeout=30000",
+                options="-c default_transaction_read_only=on -c statement_timeout=5000 -c idle_in_transaction_session_timeout=30000",
                 application_name="rex-pbx-discovery",row_factory=dict_row) as conn:
                 conn.isolation_level=psycopg.IsolationLevel.REPEATABLE_READ
                 with conn.cursor() as cur:
