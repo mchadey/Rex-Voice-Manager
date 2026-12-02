@@ -42,4 +42,4 @@ def ready():
 
 @app.get("/api/info")
 def info(user=Depends(current)):
-    return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "2E.2", "pbx_integration": "registry"}
+    return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "2E.2A", "pbx_integration": "registry"}
