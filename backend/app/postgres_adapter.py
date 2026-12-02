@@ -1,0 +1,160 @@
+"""Internal PostgreSQL adapter. No generic SQL endpoint is exposed."""
+import os, tempfile
+from contextlib import contextmanager
+import psycopg
+from psycopg.rows import dict_row
+from cryptography.fernet import InvalidToken
+from fastapi import HTTPException
+from .pbx_registry import cipher
+from .routing import resolve
+
+@contextmanager
+def connection(row):
+    if not row["enabled"]:
+        raise HTTPException(409,"Server is disabled")
+    if row["host"] not in {x.strip() for x in os.getenv("RVM_PBX_ALLOWED_IPS","").split(",")}:
+        raise HTTPException(403,"PBX endpoint is not approved")
+    try:
+        password=cipher().decrypt(row["password_cipher"].encode()).decode()
+        with tempfile.NamedTemporaryFile(mode="w",suffix=".pem") as cert:
+            cert.write(row["certificate"].strip()+"\n")
+            cert.flush()
+            with psycopg.connect(host=row["host"],port=5432,dbname="fusionpbx",
+                user="rvm_reader",password=password,sslmode="verify-full",
+                sslrootcert=cert.name,connect_timeout=5,
+                options="-c default_transaction_read_only=on -c default_transaction_isolation=repeatable\\ read -c statement_timeout=5000 -c idle_in_transaction_session_timeout=30000",
+                application_name="rex-pbx-discovery",row_factory=dict_row) as conn:
+                conn.isolation_level=psycopg.IsolationLevel.REPEATABLE_READ
+                with conn.cursor() as cur:
+                    cur.execute("SELECT current_setting('transaction_read_only') AS ro, ssl FROM pg_stat_ssl WHERE pid=pg_backend_pid()")
+                    check=cur.fetchone()
+                    if not check or check["ro"]!="on" or not check["ssl"]:
+                        raise HTTPException(503,"Unsafe PBX connection")
+                yield conn
+    except (psycopg.Error,InvalidToken,OSError,ValueError):
+        raise HTTPException(503,"PBX discovery unavailable; check server connection and permissions")
+
+
+CUSTOMERS_BASE="""SELECT d.domain_uuid,d.domain_parent_uuid,d.domain_name,d.domain_description,d.domain_enabled,
+(SELECT count(e.extension_uuid) FROM public.v_extensions e WHERE e.domain_uuid=d.domain_uuid) AS extension_count
+FROM public.v_domains d"""
+
+def customers(row,domain=None):
+    with connection(row) as conn:
+        with conn.cursor() as cur:
+            if domain is None:
+                cur.execute(CUSTOMERS_BASE+" ORDER BY d.domain_name,d.domain_uuid LIMIT 5001")
+            else:
+                cur.execute(CUSTOMERS_BASE+" WHERE d.domain_uuid=%s",(domain,))
+            records=cur.fetchall()
+    return [dict(record,server_id=row["id"],server_name=row["name"]) for record in records]
+
+EXTENSIONS_BASE="""SELECT e.extension_uuid,e.domain_uuid,e.extension,e.number_alias,
+e.directory_first_name,e.directory_last_name,e.description,e.enabled,
+e.effective_caller_id_name,e.effective_caller_id_number,
+e.outbound_caller_id_name,e.outbound_caller_id_number,
+d.domain_name,d.domain_description
+FROM public.v_extensions e JOIN public.v_domains d ON d.domain_uuid=e.domain_uuid"""
+
+def extensions(row,domain=None,extension=None):
+    conditions=[]
+    params=[]
+    if domain is not None:
+        conditions.append("e.domain_uuid=%s")
+        params.append(domain)
+    if extension is not None:
+        conditions.append("e.extension_uuid=%s")
+        params.append(extension)
+    sql=EXTENSIONS_BASE+(" WHERE "+" AND ".join(conditions) if conditions else "")
+    with connection(row) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql+" ORDER BY d.domain_name,e.extension,e.extension_uuid LIMIT 10001",params)
+            records=cur.fetchall()
+    return [dict(record,server_id=row["id"],server_name=row["name"]) for record in records]
+
+RING_GROUPS_BASE="""SELECT r.domain_uuid,r.ring_group_uuid,r.ring_group_name,r.ring_group_extension,
+r.ring_group_strategy,r.ring_group_enabled,r.ring_group_description,r.dialplan_uuid,
+r.ring_group_call_timeout,r.ring_group_timeout_app,r.ring_group_timeout_data,
+r.ring_group_forward_enabled,r.ring_group_forward_destination,
+r.ring_group_caller_id_name,r.ring_group_caller_id_number,
+r.ring_group_call_screen_enabled,r.ring_group_call_forward_enabled,r.ring_group_follow_me_enabled,
+(SELECT count(m.ring_group_destination_uuid) FROM public.v_ring_group_destinations m
+WHERE m.domain_uuid=r.domain_uuid AND m.ring_group_uuid=r.ring_group_uuid) AS member_count
+FROM public.v_ring_groups r WHERE r.domain_uuid=%s"""
+
+def ring_groups(row,domain,group=None):
+    with connection(row) as conn:
+        with conn.cursor() as cur:
+            cur.execute(RING_GROUPS_BASE+(" AND r.ring_group_uuid=%s" if group else "")+
+                " ORDER BY r.ring_group_name,r.ring_group_uuid LIMIT 5001",
+                (domain,group) if group else (domain,))
+            records=cur.fetchall()
+            if group:
+                if not records:
+                    raise HTTPException(404,"Ring group not found in this customer")
+                cur.execute("""SELECT m.ring_group_destination_uuid,m.destination_number,
+                    m.destination_delay,m.destination_timeout,m.destination_enabled,
+                    m.destination_prompt,m.destination_description,
+                    (SELECT CASE WHEN count(e.extension_uuid)=1 THEN min(e.extension_uuid::text) END
+                     FROM public.v_extensions e WHERE e.domain_uuid=m.domain_uuid
+                     AND e.extension=m.destination_number) AS matched_extension_uuid
+                    FROM public.v_ring_group_destinations m
+                    WHERE m.domain_uuid=%s AND m.ring_group_uuid=%s
+                    ORDER BY m.destination_delay NULLS LAST,m.destination_number,m.ring_group_destination_uuid
+                    LIMIT 5001""",(domain,group))
+                members=cur.fetchall()
+                records[0]["members"]=members[:5000]
+                records[0]["members_truncated"]=len(members)>5000
+    return records
+
+def ivrs(row,domain):
+    with connection(row) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT domain_name FROM public.v_domains WHERE domain_uuid=%s",(domain,))
+            d=cur.fetchone()
+            if not d: raise HTTPException(404,"Customer not found")
+            cur.execute("""SELECT ivr_menu_uuid,ivr_menu_name,ivr_menu_extension,ivr_menu_parent_uuid,
+            dialplan_uuid,ivr_menu_language,ivr_menu_dialect,ivr_menu_voice,ivr_menu_greet_long,
+            ivr_menu_greet_short,ivr_menu_invalid_sound,ivr_menu_exit_sound,ivr_menu_timeout,
+            ivr_menu_exit_app,ivr_menu_exit_data,ivr_menu_inter_digit_timeout,ivr_menu_max_failures,
+            ivr_menu_max_timeouts,ivr_menu_digit_len,ivr_menu_direct_dial,ivr_menu_ringback,
+            ivr_menu_cid_prefix,ivr_menu_context,ivr_menu_enabled,ivr_menu_description
+            FROM public.v_ivr_menus WHERE domain_uuid=%s ORDER BY ivr_menu_name,ivr_menu_uuid LIMIT 1001""",(domain,))
+            menus=cur.fetchall()
+            if len(menus)>1000: raise HTTPException(409,"IVR inventory exceeds discovery limit")
+            nodes=[dict(kind="ivr",id=str(m["ivr_menu_uuid"]),name=m["ivr_menu_name"],number=m["ivr_menu_extension"],enabled=m["ivr_menu_enabled"]) for m in menus]
+            for kind,sql in [
+                ("extension","SELECT extension_uuid AS id,extension AS number,description AS name,enabled FROM public.v_extensions WHERE domain_uuid=%s LIMIT 10001"),
+                ("ring_group","SELECT ring_group_uuid AS id,ring_group_extension AS number,ring_group_name AS name,ring_group_enabled AS enabled FROM public.v_ring_groups WHERE domain_uuid=%s LIMIT 10001"),
+                ("voicemail","SELECT voicemail_uuid AS id,voicemail_id AS number,voicemail_description AS name,voicemail_enabled AS enabled FROM public.v_voicemails WHERE domain_uuid=%s LIMIT 10001")]:
+                cur.execute(sql,(domain,))
+                records=cur.fetchall()
+                if len(records)>10000: raise HTTPException(409,"Destination inventory exceeds discovery limit")
+                nodes.extend(dict(n,kind=kind,id=str(n["id"])) for n in records)
+            cur.execute("""SELECT o.ivr_menu_option_uuid,o.ivr_menu_uuid,o.ivr_menu_option_digits,
+            o.ivr_menu_option_action,o.ivr_menu_option_param,o.ivr_menu_option_order,
+            o.ivr_menu_option_description,o.ivr_menu_option_enabled
+            FROM public.v_ivr_menu_options o JOIN public.v_ivr_menus m
+            ON m.domain_uuid=o.domain_uuid AND m.ivr_menu_uuid=o.ivr_menu_uuid
+            WHERE o.domain_uuid=%s ORDER BY o.ivr_menu_option_order NULLS LAST,o.ivr_menu_option_uuid LIMIT 12001""",(domain,))
+            options=cur.fetchall()
+            if len(options)>12000: raise HTTPException(409,"IVR option inventory exceeds discovery limit")
+    by_id={str(m["ivr_menu_uuid"]):m for m in menus}
+    for m in menus:
+        m["options"]=[]
+        m["exit_route"]=resolve(m["ivr_menu_exit_app"],m.pop("ivr_menu_exit_data"),d["domain_name"],nodes)
+    for o in options:
+        o["route"]=resolve(o["ivr_menu_option_action"],o.pop("ivr_menu_option_param"),d["domain_name"],nodes)
+        by_id[str(o["ivr_menu_uuid"])]["options"].append(o)
+    # Reachability detects configured cycles, not runtime call behavior.
+    graph={k:[o["route"]["target"] for o in m["options"] if o["ivr_menu_option_enabled"] is not False and o["route"]["kind"]=="ivr"] for k,m in by_id.items()}
+    for k,m in by_id.items():
+        seen=set()
+        stack=list(graph[k])
+        while stack:
+            target=stack.pop()
+            if target in seen: continue
+            seen.add(target)
+            stack.extend(graph.get(target,[]))
+        m["return_path"]=k in seen
+    return {"menus":menus}
