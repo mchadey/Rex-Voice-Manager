@@ -23,3 +23,7 @@ Commit-history review only; implementation parity and runtime behavior not verif
 - 6/7: connector onboarding dry-run, rollback and firewall safeguards.
 
 All Phase 2 discovery remains read-only. Do not introduce write access early merely to match upstream. Existing accepted functionality must be regression-tested after adaptations. Review actual code and native schema before implementing each item; commit messages alone are not sufficient evidence of correctness.
+
+## Phase 2E.2 review
+
+Reviewed upstream c251b60 branch head and diffs 62214725 (combined editors), 808b7470 (route labels and tests), fe632e2f (typed draft references). Adapted combined read-only detail, tenant-local typed route resolution, repeat and voicemail distinction, regression tests. Raw arbitrary route parameters withheld from API. No write functionality imported. Native populated-data compatibility remains pending.
