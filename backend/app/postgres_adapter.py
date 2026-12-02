@@ -158,3 +158,25 @@ def ivrs(row,domain):
             stack.extend(graph.get(target,[]))
         m["return_path"]=k in seen
     return {"menus":menus}
+
+def gateways(row,domain=None):
+    from .gateway_safety import safe_proxy
+    with connection(row) as conn:
+        with conn.cursor() as cur:
+            if domain is not None:
+                cur.execute("SELECT domain_uuid FROM public.v_domains WHERE domain_uuid=%s",(domain,))
+                if not cur.fetchone():
+                    raise HTTPException(404,"Customer not found")
+            cur.execute("""SELECT g.gateway_uuid,g.domain_uuid,g.gateway,g.proxy,g.register,
+                g.enabled,g.description,g.register_transport,g.profile,g.expire_seconds,
+                g.retry_seconds,g.channels,g.register_proxy,g.outbound_proxy,d.domain_name
+                FROM public.v_gateways g LEFT JOIN public.v_domains d ON d.domain_uuid=g.domain_uuid"""
+                +(" WHERE g.domain_uuid=%s" if domain is not None else "")
+                +" ORDER BY g.gateway,g.gateway_uuid LIMIT 5001",(domain,) if domain is not None else ())
+            records=cur.fetchall()
+    for g in records:
+        for field in ("proxy","register_proxy","outbound_proxy"):
+            g[field]=safe_proxy(g[field])
+        g["server_id"]=row["id"]
+        g["server_name"]=row["name"]
+    return {"gateways":records[:5000],"truncated":len(records)>5000}
