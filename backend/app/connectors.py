@@ -11,6 +11,7 @@ class Connector(Protocol):
     def extensions(self, row, domain: UUID | None = None, extension: UUID | None = None): ...
     def ring_groups(self, row, domain: UUID, group: UUID | None = None): ...
     def ivrs(self, row, domain: UUID): ...
+    def gateways(self, row, domain: UUID | None = None): ...
 
 def select_connector(row) -> Connector:
     if not row["enabled"]:
@@ -38,3 +39,6 @@ def ring_groups(row,domain,group=None):
 
 def ivrs(row,domain):
     return _run(row,lambda c:c.ivrs(row,domain))
+
+def gateways(row,domain=None):
+    return _run(row,lambda c:c.gateways(row,domain))
