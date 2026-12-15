@@ -132,6 +132,35 @@ Known gaps: multi-server acceptance outstanding; IVR cycle detection covers conf
 
 ## 7. Immediate next steps
 
+### 2026-12-15 verified addendum
+
+The historical phase 2E.4 notes below describe the upstream branch at its
+last GitHub commit. The isolated candidate now implements inbound destination
+inspection, tenant routing audit, local business-hours drafts and the 0007
+call-summary archive API. The 6050 UI includes the Call summary tab, while the
+running CT125 backend remains at 0003. No live CDR collector or migration was
+enabled. Test PBX `rvm_reader` now inherits a narrow CDR column grant through
+the no-login `rvm_call_reader` role. The confirmed source types are
+`bridge_uuid text` and `duration numeric`; the collector validates them.
+
+Apply the owner policy at
+`/opt/hadey/infrastructure/docs/DEVELOPMENT-EXECUTION-POLICY.md` and the
+assigned port at `/opt/hadey/infrastructure/docs/PORT-REGISTRY.md`. Direct
+private HTTP is allowed for isolated synthetic development, while production
+HTTPS and sensitive-data transport controls remain intact. Commit and push
+tested candidate changes to a separate feature branch; do not overwrite the
+upstream phase 2 branch. The current Codex Central integration workspace is
+an extracted source tree without `.git`; verify remote branch and file SHAs
+before publishing. Keep `node_modules`, `dist`, credentials and customer data
+out of Git.
+
+The next gated RVM deployment needs a CT125 backup with isolated restore and
+a separately scoped backend publisher. The browser publisher cannot install
+API modules or run migrations. Continue unblocked Stage B and C development
+in the isolated candidate while these runtime permissions are resolved.
+
+### Historical phase 2 handoff
+
 **Phase 2E.4 — Inbound destinations and DID discovery.** User has accepted 2E.3. Await read-only native schema inspection output from test PBX 10.0.0.9 for v_destinations, v_dialplans, v_dialplan_details, related time-condition tables, current reader permissions and counts. Do not guess column names or grant broad access. No 2E.4 code committed yet.
 
 After schema verification: inspect latest HT-PBX-Manager relevant diffs (last reviewed summaries head e3dec8321c5f00597c1c9336d88062a8815fa36b), implement explicit minimal grants and bounded connector operation, admin route, multi-server DID inventory and customer tab. Resolve native routing to extension/ring group/IVR/voicemail and time condition only when verified; flag unknown/ambiguous/cross-domain and duplicate DIDs within appropriate scope. No raw dialplan scripts or execution. Add regression/security tests, deploy only to test environment, request acceptance before advancing.

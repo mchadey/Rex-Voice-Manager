@@ -5,6 +5,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from sqlalchemy import text
 from .db import engine
+from . import mfa
 
 router=APIRouter(prefix="/api/auth")
 ph=PasswordHasher()
@@ -15,6 +16,8 @@ secure=origin.startswith("https://")
 class Credentials(BaseModel):
     username: str=Field(min_length=3,max_length=64,pattern=r"^[a-zA-Z0-9_.-]+$")
     password: str=Field(min_length=1,max_length=128)
+class Login(Credentials):
+    code: str = Field(default="", max_length=32)
 class Setup(Credentials):
     setup_token: str=Field(max_length=256)
 
@@ -34,7 +37,7 @@ def current(request: Request):
     if not token or len(token)>128:
         raise HTTPException(401,"Sign in required")
     with engine.begin() as conn:
-        row=conn.execute(text("""UPDATE rex_sessions s SET last_seen=now() FROM rex_users u WHERE s.token_hash=:t AND s.user_id=u.id AND u.active AND s.last_seen>now()-interval '15 minutes' AND s.created_at>now()-interval '12 hours' RETURNING u.id,u.username,u.role"""),{"t":digest(token)}).mappings().first()
+        row=conn.execute(text("""UPDATE rex_sessions s SET last_seen=now() FROM rex_users u WHERE s.token_hash=:t AND s.user_id=u.id AND u.active AND s.last_seen>now()-interval '15 minutes' AND s.created_at>now()-interval '12 hours' RETURNING u.id,u.username,u.role, EXISTS(SELECT 1 FROM rex_mfa WHERE user_id=u.id) AS mfa_enabled"""),{"t":digest(token)}).mappings().first()
         if not row: raise HTTPException(401,"Session expired")
         return dict(row)
 @router.get("/status")
@@ -56,7 +59,7 @@ def setup(data:Setup,response:Response):
         issue(conn,response,uid)
     return {"status":"ok"}
 @router.post("/login",dependencies=[Depends(guard)])
-def login(data:Credentials,response:Response):
+def login(data:Login,response:Response):
     username=data.username.lower()
     ok=False
     with engine.begin() as conn:
@@ -64,10 +67,10 @@ def login(data:Credentials,response:Response):
         count=conn.execute(text("SELECT count(*) FROM rex_auth_audit WHERE event='login_failed' AND created_at>now()-interval '5 minutes'")).scalar()
         per=conn.execute(text("SELECT count(*) FROM rex_auth_audit WHERE event='login_failed' AND username=:u AND created_at>now()-interval '5 minutes'"),{"u":username}).scalar()
         if count>=30 or per>=5: raise HTTPException(429,"Too many attempts; retry in five minutes")
-        row=conn.execute(text("SELECT * FROM rex_users WHERE username=:u"),{"u":username}).mappings().first()
+        row=conn.execute(text("SELECT * FROM rex_users WHERE username=:u FOR UPDATE"),{"u":username}).mappings().first()
         try: valid=ph.verify(row["password_hash"] if row else dummy,data.password)
         except VerificationError: valid=False
-        ok=bool(row and row["active"] and valid)
+        ok=bool(row and row["active"] and valid and mfa.verify(conn, row["id"], data.code.strip()))
         audit(conn,"login" if ok else "login_failed",username)
         if ok:
             conn.execute(text("DELETE FROM rex_sessions WHERE created_at<now()-interval '12 hours' OR last_seen<now()-interval '15 minutes'"))
@@ -87,3 +90,47 @@ def logout(request:Request,response:Response):
             audit(conn,"logout",username)
     response.delete_cookie(cookie,path="/",secure=secure,httponly=True,samesite="strict")
     return {"status":"ok"}
+
+
+class Enrollment(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    ticket: str = Field(default="", max_length=512)
+    code: str = Field(default="", max_length=6)
+
+
+@router.post("/mfa/enroll", dependencies=[Depends(guard)])
+def enroll(data: Enrollment, request: Request, response: Response, user=Depends(current)):
+    if not secure and origin != "http://127.0.0.1:6050":
+        raise HTTPException(403, "HTTPS required for enrollment")
+    uid, name = user["id"], user["username"]
+    session = digest(request.cookies[cookie])
+    with engine.begin() as conn:
+        password_hash = conn.execute(text(
+            "SELECT password_hash FROM rex_users WHERE id=:id AND active FOR UPDATE"
+        ), {"id":uid}).scalar()
+        if not password_hash or not conn.execute(text(
+            "SELECT 1 FROM rex_sessions WHERE user_id=:id AND token_hash=:t"
+        ), {"id":uid, "t":session}).scalar():
+            raise HTTPException(401, "Session expired")
+        if conn.execute(text("SELECT 1 FROM rex_mfa WHERE user_id=:id"), {"id":uid}).scalar():
+            raise HTTPException(409, "Already enrolled")
+        failures = conn.execute(text("""SELECT count(*) FROM rex_auth_audit
+            WHERE username=:u AND event='mfa_failed' AND created_at>now()-interval '5 minutes'"""),
+            {"u":name}).scalar()
+        if failures >= 5:
+            raise HTTPException(429, "Retry in five minutes")
+        try:
+            valid = ph.verify(password_hash, data.password)
+        except VerificationError:
+            valid = False
+        if valid and not data.ticket:
+            audit(conn, "mfa_started", name)
+            return mfa.start(session)
+        recovery = mfa.confirm(conn, uid, session, data.ticket, data.code) if valid else None
+        if recovery:
+            conn.execute(text("DELETE FROM rex_sessions WHERE user_id=:id"), {"id":uid})
+            issue(conn, response, uid)
+            audit(conn, "mfa_enabled", name)
+            return {"recovery": recovery}
+        audit(conn, "mfa_failed", name)
+    raise HTTPException(400, "Check password and code or restart enrollment")

@@ -180,3 +180,43 @@ def gateways(row,domain=None):
         g["server_id"]=row["id"]
         g["server_name"]=row["name"]
     return {"gateways":records[:5000],"truncated":len(records)>5000}
+
+
+def security_logs(row, hours):
+    with connection(row) as conn:
+        return conn.execute("""
+            SELECT log_date, left(ip_address::text, 64) AS source,
+                   left(log_status, 32) AS status, left(filter, 32) AS rule
+            FROM public.v_event_guard_logs
+            WHERE log_date BETWEEN now() - %s * interval '1 hour' AND now()
+            ORDER BY log_date DESC, event_guard_log_uuid DESC LIMIT 2001
+        """, (hours,)).fetchall()
+
+
+def inbound_destinations(row, domain=None):
+    limit = 5000
+    scope = " AND dest.domain_uuid = %s" if domain is not None else ""
+    params = (domain, limit + 1) if domain is not None else (limit + 1,)
+    with connection(row) as conn, conn.cursor() as cur:
+        cur.execute("""
+            SELECT dest.destination_uuid, dest.domain_uuid, dom.domain_name,
+                   dest.destination_number AS number, dest.destination_enabled AS enabled,
+                   CASE WHEN dest.destination_number IS NULL OR btrim(dest.destination_number) = ''
+                        THEN false ELSE count(*) OVER (
+                            PARTITION BY dest.domain_uuid, dest.destination_number
+                        ) > 1 END AS duplicate,
+                   CASE WHEN plan.dialplan_uuid IS NULL THEN 'unknown'
+                        WHEN plan.domain_uuid IS DISTINCT FROM dest.domain_uuid THEN 'cross_domain'
+                        ELSE 'linked' END AS dialplan_status
+            FROM public.v_destinations AS dest
+            LEFT JOIN public.v_domains AS dom ON dom.domain_uuid = dest.domain_uuid
+            LEFT JOIN public.v_dialplans AS plan ON plan.dialplan_uuid = dest.dialplan_uuid
+            WHERE dest.destination_type = 'inbound'""" + scope + """
+            ORDER BY dest.destination_number, dest.destination_uuid LIMIT %s
+        """, params)
+        records = cur.fetchall()
+    return {
+        "destinations": [dict(record, server_id=row["id"], server_name=row["name"])
+                         for record in records[:limit]],
+        "truncated": len(records) > limit,
+    }

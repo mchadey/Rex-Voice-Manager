@@ -7,11 +7,13 @@ from .db import engine
 from .pbx_registry import get_row
 
 class Connector(Protocol):
+    def security_logs(self, row, hours: int): ...
     def customers(self, row, domain: UUID | None = None): ...
     def extensions(self, row, domain: UUID | None = None, extension: UUID | None = None): ...
     def ring_groups(self, row, domain: UUID, group: UUID | None = None): ...
     def ivrs(self, row, domain: UUID): ...
     def gateways(self, row, domain: UUID | None = None): ...
+    def inbound_destinations(self, row, domain: UUID | None = None): ...
 
 def select_connector(row) -> Connector:
     if not row["enabled"]:
@@ -42,3 +44,11 @@ def ivrs(row,domain):
 
 def gateways(row,domain=None):
     return _run(row,lambda c:c.gateways(row,domain))
+
+
+def security_logs(row, hours):
+    return _run(row, lambda adapter: adapter.security_logs(row, hours))
+
+
+def inbound_destinations(row, domain=None):
+    return _run(row, lambda connector: connector.inbound_destinations(row, domain))

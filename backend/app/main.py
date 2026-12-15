@@ -21,6 +21,8 @@ from .ivrs import router as ivrs_router
 app.include_router(ivrs_router)
 from .gateways import router as gateways_router
 app.include_router(gateways_router)
+from .inbound_destinations import router as inbound_destinations_router
+app.include_router(inbound_destinations_router)
 
 @app.middleware("http")
 async def no_cache(request: Request, call_next):
@@ -45,3 +47,26 @@ def ready():
 @app.get("/api/info")
 def info(user=Depends(current)):
     return {"name": "Rex Voice Manager", "version": "0.1.0-alpha", "phase": "2E.3", "pbx_integration": "registry"}
+from .security_logs import router as security_router
+app.include_router(security_router)
+
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.responses import JSONResponse
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # Pydantic validation details can include the original password or code.
+    if request.url.path.startswith("/api/auth/"):
+        return JSONResponse(status_code=422, content={"detail": "Check the sign-in fields"})
+    return await request_validation_exception_handler(request, exc)
+
+from .directory import router as directory_router
+app.include_router(directory_router)
+
+from .users import router as users_router
+app.include_router(users_router)
+
+from .calls import router as call_router
+app.include_router(call_router)

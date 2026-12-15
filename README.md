@@ -15,4 +15,33 @@ Dedicated application LXC: 10.0.0.78. Dedicated FusionPBX test server: 10.0.0.9.
 - No default credentials, committed secrets or publicly exposed database.
 - Automated tests and installation documentation.
 
-Status: project charter only; application implementation pending.
+## Current development status · 2026-12-15
+
+The tested isolated candidate includes the PBX registry and discovery UI,
+inbound routing inspection, MFA enrollment and staff review, a tenant-opt-in
+call-leg archive, and a tenant call-summary API. The API migrations reach 0007.
+The summary correlates linked CDR legs and separates answered extensions,
+IVR exits, unattended routes and unknown outcomes. Synthetic database and
+browser checks pass. The candidate backend is not deployed on CT125.
+
+The private staging UI is available at http://10.0.0.78:6050/ on the trusted
+LAN or approved VPN. It displays the Call summary tab, but the live backend
+does not yet serve call metrics. CT125 currently runs the 0003 backend and its
+web publisher can update only the page. The test PBX at 10.0.0.9 has the
+dedicated read-only call-reader grant. Call collection remains disabled.
+
+See [CLAUDE.md](CLAUDE.md) for development conventions and the Codex Central
+`/opt/hadey/infrastructure/docs/DEVELOPMENT-EXECUTION-POLICY.md` for the owner
+policy. The assigned staging port is recorded in Codex Central's
+`PORT-REGISTRY.md`.
+
+Build the frontend with `cd frontend && npm ci && npm run build`. The isolated
+backend and migration checks are run from the Codex Central integration
+workspace with `bash verify-build.sh`; they use a disposable PostgreSQL 17
+database and synthetic CDRs. Do not import customer CDRs into that workspace.
+
+Promotion requires a verified CT125 recovery point and isolated restore, a
+scoped backend deployment path, and tenant source validation. Sensitive call
+data must not be exposed over the current development HTTP origin. Roll back
+the 6050 page using the scoped `rvm-publish rollback` command on CT125; the
+candidate backend can be discarded because it has not been deployed.
