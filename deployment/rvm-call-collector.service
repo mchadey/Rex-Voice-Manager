@@ -1,0 +1,23 @@
+[Unit]
+Description=RVM bounded call archive collection pass
+Documentation=file:/opt/rex-voice-manager/README.md
+Requires=docker.service
+After=docker.service
+ConditionPathExists=/etc/rex-voice-manager/rvm.env
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/opt/rex-voice-manager
+ExecStart=/usr/bin/docker --host=unix:///var/run/docker.sock compose --env-file /etc/rex-voice-manager/rvm.env -f /opt/rex-voice-manager/compose.yaml exec -T api python -m app.collect_calls
+TimeoutStartSec=10min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+CapabilityBoundingSet=
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

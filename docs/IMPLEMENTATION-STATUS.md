@@ -25,6 +25,8 @@ verified a full tree match. The upstream phase 2 feature branch was not moved.
   `rvm_call_reader` grant inherited by `rvm_reader`. The collector remains
   disabled. Confirmed CDR source types: `bridge_uuid text`,
   `duration numeric`; the collector validates both.
+- A disabled-by-default systemd service/timer template is staged for a
+  five-minute bounded collection pass. It is not installed or enabled on CT125.
 
 ## Deployment and access
 
