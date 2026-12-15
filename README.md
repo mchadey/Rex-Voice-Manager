@@ -34,6 +34,8 @@ See [CLAUDE.md](CLAUDE.md) for development conventions and the Codex Central
 `/opt/hadey/infrastructure/docs/DEVELOPMENT-EXECUTION-POLICY.md` for the owner
 policy. The assigned staging port is recorded in Codex Central's
 `PORT-REGISTRY.md`.
+The [implementation checkpoint](docs/IMPLEMENTATION-STATUS.md) records the
+current feature branch, validation, live preview and blockers.
 
 Build the frontend with `cd frontend && npm ci && npm run build`. The isolated
 backend and migration checks are run from the Codex Central integration
