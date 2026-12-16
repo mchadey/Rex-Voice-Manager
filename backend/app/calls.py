@@ -1,9 +1,11 @@
 """RVM call-leg archive. No caller identifiers, audio paths or public import endpoint."""
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from .auth import audit
@@ -12,6 +14,7 @@ from .pbx_registry import get_row
 from .postgres_adapter import connection
 from .users import reviewer
 from .call_summary import correlate, summarize
+from .auth import guard
 
 router=APIRouter(prefix="/api/calls")
 SOURCE="""SELECT s.* FROM rex_call_sources s JOIN rex_pbx_servers p ON p.id=s.server_id
@@ -19,6 +22,18 @@ SOURCE="""SELECT s.* FROM rex_call_sources s JOIN rex_pbx_servers p ON p.id=s.se
  AND p.revision=s.revision"""
 CHANGE="greatest(update_date,insert_date,start_stamp)"
 BATCH=500
+CDR_TYPES={
+    "xml_cdr_uuid": {"uuid"}, "domain_uuid": {"uuid"},
+    "start_stamp": {"timestamp with time zone"},
+    "update_date": {"timestamp with time zone"},
+    "insert_date": {"timestamp with time zone"},
+    "direction": {"text", "character varying"},
+    "answer_stamp": {"timestamp with time zone"}, "missed_call": {"boolean"},
+    "duration": {"smallint", "integer", "bigint", "numeric"},
+    "bridge_uuid": {"text", "character varying", "uuid"},
+    "originating_leg_uuid": {"text", "character varying", "uuid"},
+    "destination_number": {"text", "character varying"},
+}
 UPSERT=text("""INSERT INTO rex_call_legs
  (server_id,domain_uuid,leg_id,started,changed,direction,answered,missed,duration,
   bridge_uuid,originating_leg_uuid,route)
@@ -30,6 +45,42 @@ UPSERT=text("""INSERT INTO rex_call_legs
  bridge_uuid=excluded.bridge_uuid,originating_leg_uuid=excluded.originating_leg_uuid,
  route=excluded.route
  WHERE excluded.changed>=rex_call_legs.changed""")
+
+class Enrollment(BaseModel):
+    start_at:datetime
+    timezone:str=Field(min_length=1,max_length=64)
+
+class SourceState(BaseModel):
+    enabled:bool
+    timezone:str=Field(min_length=1,max_length=64)
+
+def checked_zone(name):
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError,ValueError) as error:
+        raise HTTPException(422,"Use a valid IANA time zone") from error
+
+def verify_source(sid:int,domain:UUID):
+    """Verify enabled test-PBX scope, TLS reader access, schema and tenant metadata."""
+    with engine.connect() as db:
+        server=get_row(db,sid)
+    if not server["enabled"] or server["revision"] is None:
+        raise HTTPException(409,"Enable and test the PBX connection first")
+    with connection(server) as src:
+        tenant=src.execute("SELECT 1 FROM public.v_domains WHERE domain_uuid=%s LIMIT 1",
+                           (domain,)).fetchone()
+        columns=src.execute("""SELECT column_name,data_type
+            FROM information_schema.columns WHERE table_schema='public'
+            AND table_name='v_xml_cdr'""").fetchall()
+        src.execute("SELECT domain_uuid,extension,enabled FROM public.v_extensions LIMIT 0")
+        src.execute("SELECT domain_uuid,ivr_menu_extension,ivr_menu_enabled FROM public.v_ivr_menus LIMIT 0")
+    if not tenant:
+        raise HTTPException(404,"Tenant not found on this PBX")
+    actual={r["column_name"]:r["data_type"] for r in columns}
+    invalid=[name for name,allowed in CDR_TYPES.items() if actual.get(name) not in allowed]
+    if invalid:
+        raise HTTPException(409,"CDR schema incompatible; inspect reader grants and column types")
+    return server
 
 def optional_uuid(value):
     if value is None or value=="":
@@ -115,6 +166,65 @@ def collect_batch(sid:int,domain:UUID):
                 cursor_id=NULL,last_success=:cutoff WHERE server_id=:sid AND domain_uuid=:domain"""),
                 dict(key,cutoff=end))
         return len(data)
+
+@router.get("/sources")
+def sources(user=Depends(reviewer)):
+    with engine.begin() as db:
+        rows=db.execute(text("""SELECT s.server_id,s.domain_uuid,s.revision,s.enabled,
+            s.start_at,s.timezone,s.last_success,(s.window_end IS NOT NULL) AS collecting,
+            p.enabled AS server_enabled,(p.revision=s.revision) AS revision_current
+            FROM rex_call_sources s JOIN rex_pbx_servers p ON p.id=s.server_id
+            ORDER BY s.server_id,s.domain_uuid""")).mappings().all()
+        audit(db,f"call_sources_listed:{user['username']}",user["username"])
+        return [dict(r) for r in rows]
+
+@router.post("/{sid}/{domain}/source",status_code=201,dependencies=[Depends(guard)])
+def enroll(sid:int,domain:UUID,data:Enrollment,user=Depends(reviewer)):
+    if data.start_at.tzinfo is None or data.start_at.utcoffset() is None:
+        raise HTTPException(422,"Collection start must include a timezone")
+    start=data.start_at.astimezone(timezone.utc)
+    if start>datetime.now(timezone.utc):
+        raise HTTPException(422,"Collection start cannot be in the future")
+    checked_zone(data.timezone)
+    server=verify_source(sid,domain)
+    key={"sid":sid,"domain":domain,"revision":server["revision"],"start":start,"zone":data.timezone}
+    with engine.begin() as db:
+        inserted=db.execute(text("""INSERT INTO rex_call_sources
+            (server_id,domain_uuid,revision,enabled,start_at,summary_start_at,timezone)
+            VALUES(:sid,:domain,:revision,false,:start,:start,:zone)
+            ON CONFLICT(server_id,domain_uuid) DO NOTHING RETURNING server_id"""),key).first()
+        if not inserted:
+            raise HTTPException(409,"Call source already enrolled; update its state")
+        audit(db,f"call_source_enrolled:{sid}:{domain}",user["username"])
+    return {"status":"enrolled","enabled":False,"timezone":data.timezone,"start_at":start}
+
+@router.put("/{sid}/{domain}/source",dependencies=[Depends(guard)])
+def source_state(sid:int,domain:UUID,data:SourceState,user=Depends(reviewer)):
+    checked_zone(data.timezone)
+    if data.enabled:
+        server=verify_source(sid,domain)
+    else:
+        with engine.connect() as db:
+            server=get_row(db,sid)
+    with engine.begin() as db:
+        source=db.execute(text("""SELECT revision,enabled FROM rex_call_sources
+            WHERE server_id=:sid AND domain_uuid=:domain FOR UPDATE"""),
+            {"sid":sid,"domain":domain}).mappings().first()
+        if not source:
+            raise HTTPException(404,"Enroll the call source first")
+        changed_revision=data.enabled and server["revision"]!=source["revision"]
+        db.execute(text("""UPDATE rex_call_sources SET enabled=:enabled,timezone=:zone,
+            revision=:revision,cursor_at=CASE WHEN :changed THEN NULL ELSE cursor_at END,
+            cursor_id=CASE WHEN :changed THEN NULL ELSE cursor_id END,
+            window_end=CASE WHEN :changed THEN NULL ELSE window_end END,
+            last_success=CASE WHEN :changed THEN NULL ELSE last_success END
+            WHERE server_id=:sid AND domain_uuid=:domain"""),
+            {"sid":sid,"domain":domain,"enabled":data.enabled,"zone":data.timezone,
+             "revision":server["revision"] if data.enabled else source["revision"],
+             "changed":changed_revision})
+        audit(db,f"call_source_{'enabled' if data.enabled else 'disabled'}:{sid}:{domain}",user["username"])
+    return {"status":"enabled" if data.enabled else "disabled","enabled":data.enabled,
+            "timezone":data.timezone}
 
 @router.get("/{sid}/{domain}/summary")
 def summary(sid:int,domain:UUID,days:int=Query(7),user=Depends(reviewer)):

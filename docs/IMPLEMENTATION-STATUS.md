@@ -58,3 +58,30 @@ administrator; it revokes only the new role membership.
 
 Next exact task: complete a scoped backend publisher and recovery validation
 for CT125, then activate the test-tenant collector and verify the 6050 report.
+
+## Tenant source enrollment milestone · 2026-12-15
+
+Implemented an admin MFA protected source registry API in the isolated backend:
+list enrolled sources, enroll a tenant in a paused state with an explicit
+evidence start and IANA timezone, validate the configured PBX tenant and
+reader schema, pause/resume collection, and advance source revision safely.
+The Customers call-summary view now includes matching enrollment and pause
+controls. A missing live endpoint is shown as unavailable. The test tenant is
+not enrolled and collection remains disabled.
+
+Verification passed: `bash verify-build.sh` (including synthetic schema,
+tenant, authorization, enrollment lifecycle and dump-restore checks),
+TypeScript/Vite builds for the isolated frontend and 6050 release, and
+`bash delivery/release.sh`. The 6050 release published successfully; live
+page SHA-256 is `023244876c983d778dcdf3b81b0d793af694cf206a5c3bbcdc62aee715714a18`.
+The synthetic browser suite verified the source API 404 state, summary
+unavailable state, responsive layout and heatmap fixture. Live sign-in screen
+and private routes were checked without submitting credentials.
+
+Current blockers are unchanged: the live backend remains at migrations
+0001–0003; CT125 has no verified backup/isolated restore, trusted private TLS,
+or separately scoped backend deployment path. No backend, database, collector,
+PBX, or production changes were made. Next task: continue isolated Stage C
+integration and document a narrowly scoped, rollback-capable backend release
+design. Do not activate call collection until the recovery and transport gates
+are satisfied.

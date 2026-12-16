@@ -29,6 +29,11 @@ LAN or approved VPN. It displays the Call summary tab, but the live backend
 does not yet serve call metrics. CT125 currently runs the 0003 backend and its
 web publisher can update only the page. The test PBX at 10.0.0.9 has the
 dedicated read-only call-reader grant. Call collection remains disabled.
+The Call summary page also includes the isolated tenant-enrollment workflow,
+which requires administrator MFA and starts collection paused. The live 0003
+backend does not expose the enrollment API, so this control reports as
+unavailable. Do not treat the isolated API as live or submit credentials over
+the HTTP preview.
 
 See [CLAUDE.md](CLAUDE.md) for development conventions and the Codex Central
 `/opt/hadey/infrastructure/docs/DEVELOPMENT-EXECUTION-POLICY.md` for the owner
