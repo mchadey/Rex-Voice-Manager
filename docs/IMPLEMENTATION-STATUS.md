@@ -88,3 +88,22 @@ PBX, or production changes were made. Next task: continue isolated Stage C
 integration and document a narrowly scoped, rollback-capable backend release
 design. Do not activate call collection until the recovery and transport gates
 are satisfied.
+
+## CT125 blocker recheck · 2026-12-15
+
+Pinned SSH confirms CT125 `RexVoiceManager` is running with 70 GiB free on its
+79 GiB root filesystem. Its only application listener is `10.0.0.78:6050`;
+SSH is on 22. Proxmox audit confirms no CT125 backup on either `local` or
+`Proxmox_Nas`. Current availability is 40.5 GB on local and 499.7 GB on the
+NAS. The Codex token has audit permissions only: no `VM.Backup` or
+`Datastore.AllocateSpace` at either location. On CT125, `hadey-stage` can run
+only the web page publisher and its rollback; Docker requires a password.
+
+The existing preview certificate is for `10.0.0.117`, and the inspected
+deployment contains no CA signing key. It cannot provide a trusted certificate
+for `10.0.0.78`. Do not copy its private leaf key or disable TLS checks. The
+remaining owner action is a Proxmox administrator performing a verified
+CT125 backup and isolated restore, plus an authorized private certificate
+issuer for the RVM IP and root installation of a narrowly scoped, rollbackable
+backend publisher. Until then, use 6050 for synthetic previews only; keep the
+call source disabled. Continue isolated code and documentation work.
