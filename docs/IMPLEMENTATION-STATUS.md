@@ -112,14 +112,16 @@ call source disabled. Continue isolated code and documentation work.
 
 Added `delivery/connect-rvm-lab.sh` for the Codex Central host. It uses the
 existing Ed25519 identity and pinned SSH host keys to check CT125 and test PBX
-VM123. It checks the CT125 health endpoint on its LAN-bound 6050 listener,
-confirms 6051 is unused, checks TCP reachability from CT125 to VM123 PostgreSQL,
-and checks that VM123 PostgreSQL accepts local connections. It does not log in
-to RVM, read CDR rows, use PBX credentials, or perform remote writes.
+VM123. It checks the 6050 health endpoint directly from Codex Central and on
+CT125's LAN-bound listener, confirms 6051 is unused, checks TCP reachability
+from CT125 to VM123 PostgreSQL, and checks that VM123 PostgreSQL accepts local
+connections. It does not log in to RVM, read CDR rows, use PBX credentials, or
+perform remote writes.
 
 Verification passed on Codex Central: `bash -n delivery/connect-rvm-lab.sh`
-and `bash delivery/connect-rvm-lab.sh`; RVM health returned 200, CT125 reached
-`10.0.0.9:5432`, and VM123 reported PostgreSQL accepting connections. This
-confirms network and service reachability only. It does not verify TLS peer
+and `bash delivery/connect-rvm-lab.sh`; both direct and CT125-originated RVM
+health checks returned 200, CT125 reached `10.0.0.9:5432`, and VM123 reported
+PostgreSQL accepting connections. This confirms network and service
+reachability only. It does not verify TLS peer
 identity, RVM's stored PBX credentials, the runtime reader grant, or an
 application-level PBX read.

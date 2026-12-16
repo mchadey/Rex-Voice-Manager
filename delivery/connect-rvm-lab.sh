@@ -32,6 +32,7 @@ ssh_pinned() {
 }
 
 printf 'Codex Central: %s\n' "$(hostname)"
+python3 -B -c 'import urllib.request; u="http://10.0.0.78:6050/api/health/ready"; r=urllib.request.urlopen(u,timeout=5); print("Codex Central -> RVM health HTTP",r.status); assert r.status==200'
 printf '\n== CT125 RVM preview and PBX network path ==\n'
 ssh_pinned "$RVM_HOST" "$RVM_KNOWN_HOSTS" \
   "set -eu; test \"\$(hostname)\" = RexVoiceManager; test -n \"\$(ss -H -lnt 'sport = :$RVM_PORT')\"; test -z \"\$(ss -H -lnt 'sport = :6051')\"; python3 -B -c 'import urllib.request; u=\"http://$RVM_HOST:$RVM_PORT/api/health/ready\"; r=urllib.request.urlopen(u,timeout=5); print(\"RVM health HTTP\",r.status); assert r.status==200'; python3 -B -c 'import socket; s=socket.create_connection((\"$PBX_HOST\",$PBX_PORT),timeout=5); s.close(); print(\"Test PBX TCP $PBX_HOST:$PBX_PORT reachable from CT125\")'; printf 'CT125 hostname: '; hostname; printf 'CT125 user: '; id -un; ss -H -lnt 'sport = :$RVM_PORT'"
@@ -40,5 +41,5 @@ printf '\n== Test PBX VM123 ==\n'
 ssh_pinned "$PBX_HOST" "$PBX_KNOWN_HOSTS" \
   "set -eu; test \"\$(hostname)\" = rvm; printf 'PBX hostname: '; hostname; printf 'SSH user: '; id -un; pg_isready -h 127.0.0.1 -p $PBX_PORT -d fusionpbx"
 
-printf '\nPASS pinned SSH, 6050 health, 6051 unused, and CT125-to-test-PBX TCP reachability.\n'
+printf '\nPASS pinned SSH, Codex Central and CT125 6050 health, 6051 unused, and CT125-to-test-PBX TCP reachability.\n'
 printf 'This does not validate PBX TLS identity, database credentials, schema grants, or call data.\n'
