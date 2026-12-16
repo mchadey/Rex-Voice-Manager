@@ -107,3 +107,19 @@ CT125 backup and isolated restore, plus an authorized private certificate
 issuer for the RVM IP and root installation of a narrowly scoped, rollbackable
 backend publisher. Until then, use 6050 for synthetic previews only; keep the
 call source disabled. Continue isolated code and documentation work.
+
+## Read-only lab connectivity preflight · 2026-12-16
+
+Added `delivery/connect-rvm-lab.sh` for the Codex Central host. It uses the
+existing Ed25519 identity and pinned SSH host keys to check CT125 and test PBX
+VM123. It checks the CT125 health endpoint on its LAN-bound 6050 listener,
+confirms 6051 is unused, checks TCP reachability from CT125 to VM123 PostgreSQL,
+and checks that VM123 PostgreSQL accepts local connections. It does not log in
+to RVM, read CDR rows, use PBX credentials, or perform remote writes.
+
+Verification passed on Codex Central: `bash -n delivery/connect-rvm-lab.sh`
+and `bash delivery/connect-rvm-lab.sh`; RVM health returned 200, CT125 reached
+`10.0.0.9:5432`, and VM123 reported PostgreSQL accepting connections. This
+confirms network and service reachability only. It does not verify TLS peer
+identity, RVM's stored PBX credentials, the runtime reader grant, or an
+application-level PBX read.
