@@ -5,6 +5,9 @@ Project: Rex Voice Manager. Private repository:
 `feature/rvm-consolidation-20261215`, created from verified upstream
 `a060cc889955a96ceb76c5466caefd516924cb99`. First pushed candidate
 commit: `e8ef4095a1d50240db650f424806e5c2e2021e59`.
+Latest pushed source milestone: `b59dbb924d21dbd89719277bbc93fbda2562f854`
+(`feat: add MFA protected tenant call source enrollment`). GitHub Actions
+Foundation regression run `49691010482` is in progress.
 
 The Codex Central candidate is an extracted source tree at
 `/home/codex/Documents/Codex/2026-12-13/i-want-us-to-proceed-with/build`;
