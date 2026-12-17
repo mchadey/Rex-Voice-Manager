@@ -70,6 +70,14 @@ assert forward["follow_me"]["ignore_busy"] is True and not forward["follow_me"][
 assert "never-return" not in str(forward) and "private" not in str(forward)
 req(f"/api/extensions/servers/1/{b}/{extension_id}/forwarding",404)
 print("PASS tenant-scoped forwarding and Follow Me discovery with secret projection")
+mailboxes=req(f"/api/voicemails/servers/1/{a}",200)
+assert len(mailboxes["voicemails"])==1 and mailboxes["voicemails"][0]["voicemail_id"]=="500"
+assert mailboxes["voicemails"][0]["greeting_id"]==1
+assert all(m["domain_uuid"]==a for m in mailboxes["voicemails"])
+assert "never-return" not in str(mailboxes)
+other_mailboxes=req(f"/api/voicemails/servers/1/{b}",200)
+assert len(other_mailboxes["voicemails"])==1 and all(m["domain_uuid"]==b for m in other_mailboxes["voicemails"])
+print("PASS tenant-scoped voicemail metadata without mailbox secret projection")
 for route in [f"extensions/servers/1?domain={a}",f"gateways/servers/1?domain={a}",
               f"ring-groups/servers/1/{a}", f"ivrs/servers/1/{a}"]:
     result = req("/api/"+route,200)
