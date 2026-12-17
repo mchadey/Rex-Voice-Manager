@@ -178,6 +178,8 @@ summary="ready"
 await p.getByRole("button",{name:"Reload summary"}).click()
 await p.getByRole("table",{name:"Inbound call heat map"}).waitFor()
 await p.getByRole("heading",{name:"Staff answered"}).waitFor()
+await p.getByRole("heading",{name:"IVR answered · no staff answer"}).waitFor()
+await p.getByText(/cannot confirm that a caller was stuck in the IVR/).waitFor()
 assert.equal(await p.getByTitle("Mon 10:00 · 4 incoming calls").innerText(),"4")
 console.log("PASS tenant call summary unavailable state, counts and heat map")
 console.log("Call summary tabs:",await p.locator(".customer-tabs").innerText())
