@@ -56,3 +56,6 @@ scoped backend deployment path, and tenant source validation. Sensitive call
 data must not be exposed over the current development HTTP origin. Roll back
 the 6050 page using the scoped `rvm-publish rollback` command on CT125; the
 candidate backend can be discarded because it has not been deployed.
+
+
+Customer routing-audit findings open the matching tenant-scoped inbound, ring-group, or IVR list with the audited item prefilled in search. This navigation is read-only and does not change PBX configuration.
