@@ -51,6 +51,9 @@ GRANT SELECT (domain_uuid,follow_me_uuid,follow_me_enabled,follow_me_ignore_busy
 GRANT SELECT (domain_uuid,follow_me_uuid,follow_me_destination_uuid,
               follow_me_destination,follow_me_delay,follow_me_timeout,follow_me_order)
   ON public.v_follow_me_destinations TO rvm_call_reader;
+GRANT SELECT (voicemail_uuid,domain_uuid,voicemail_id,voicemail_description,
+              voicemail_enabled,greeting_id)
+  ON public.v_voicemails TO rvm_call_reader;
 GRANT rvm_call_reader TO rvm_reader;
 COMMIT;
-SELECT 'RVM read-only call and routing columns granted on test PBX' AS result;
+SELECT 'RVM read-only call, routing and voicemail metadata granted on test PBX' AS result;
