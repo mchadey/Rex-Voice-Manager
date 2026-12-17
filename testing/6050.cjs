@@ -48,6 +48,11 @@ await p.route("**/*", async r=>{
    if(inbound==="missing")return r.fulfill({status:404,json:{detail:"Not Found"}})
    if(inbound==="failed")return r.fulfill({status:503,json:{}})
    if(inbound==="empty")return r.fulfill({json:{destinations:[],truncated:false}})
+   if(inbound==="scope-mismatch"){
+     const data=await mock.fetch(url.pathname+url.search),json=await data.json()
+     json.destinations[0].domain_uuid="demo1"
+     return r.fulfill({json})
+   }
  }
  const data=await mock.fetch(url.pathname+url.search)
  const json=await data.json()
@@ -180,7 +185,14 @@ await p.getByRole("row").filter({hasText:"Review cross-domain route"}).getByRole
 await p.getByRole("row").filter({hasText:"Maple welcome"}).waitFor()
 assert.equal(await p.getByLabel("Search").inputValue(),"Maple welcome")
 console.log("PASS routing audit shortcuts open tenant-scoped inbound, ring group and IVR searches")
+inbound="scope-mismatch"
 await p.getByRole("button",{name:"Business hours",exact:true}).click()
+await p.getByText("Inbound destination scope could not be verified.").waitFor()
+assert.equal(await p.getByRole("checkbox").count(),0)
+inbound="success"
+await p.getByRole("button",{name:"Routing audit",exact:true}).click()
+await p.getByRole("button",{name:"Business hours",exact:true}).click()
+await p.getByRole("checkbox",{name:"2025550100"}).check()
 await p.getByLabel("Tenant time zone").fill("America/Toronto")
 await p.getByText("Add shift",{exact:true}).click()
 await p.getByLabel("Opens",{exact:true}).fill("22:00")
@@ -213,6 +225,7 @@ assert.equal(draft.weekly[0].overnight,true)
 assert.equal(draft.state,"draft")
 assert.equal(draft.closed_dates.length,10)
 assert.equal(draft.closed_dates.includes("2027-02-15"),true)
+assert.deepEqual(draft.inbound_destinations,[{destination_uuid:"dest0",number:"2025550100"}])
 await p.getByText("Add shift",{exact:true}).click()
 await p.getByRole("combobox",{name:"Day",exact:true}).last().selectOption("2")
 await p.getByLabel("Opens",{exact:true}).last().fill("05:30")
