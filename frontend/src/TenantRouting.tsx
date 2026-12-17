@@ -87,10 +87,10 @@ export function TenantRouting({onExpired,children}:{onExpired:()=>void;children:
 type Route={kind:string;target:string|null};
 type Menu={ivr_menu_name:string;ivr_menu_uuid:string;ivr_menu_enabled:boolean|null;exit_route:Route;options:{ivr_menu_option_enabled:boolean|null;ivr_menu_option_digits:string;route:Route}[]};
 type NumberRow={server_id:number;domain_uuid:string;number:string|null;duplicate:boolean;dialplan_status:string};
-type Finding={area:string;item:string;reason:string};
+type Finding={area:string;item:string;reason:string;focus:string};
 type Report={counts:[string,number][];issues:Finding[];warnings:string[]};
 
-export function RoutingAudit({tenant,onExpired}:{tenant:Tenant;onExpired:()=>void}){
+export function RoutingAudit({tenant,onExpired,onNavigate}:{tenant:Tenant;onExpired:()=>void;onNavigate?:(area:string,focus:string)=>void}){
   const [report,set]=useState<Report|null>(null);
   const [page,turn]=useState(0);
   const [revision,retry]=useState(0);
@@ -98,7 +98,7 @@ export function RoutingAudit({tenant,onExpired}:{tenant:Tenant;onExpired:()=>voi
   useEffect(()=>{
     const c=new AbortController(),signal=c.signal;
     const result:Report={counts:[],issues:[],warnings:[]};
-    const add=(area:string,item:string,reason:string)=>result.issues.push({area,item,reason});
+    const add=(area:string,item:string,reason:string,focus:string)=>result.issues.push({area,item,reason,focus});
     const id=encodeURIComponent(domain);
     async function read(name:string,path:string,key:string,review:(items:any[])=>void){
       try{
@@ -116,14 +116,14 @@ export function RoutingAudit({tenant,onExpired}:{tenant:Tenant;onExpired:()=>voi
       if(rows.some(r=>r.server_id!==sid||r.domain_uuid!==domain))throw Error();
       for(const r of rows){
         const label=r.number?.trim()||"Unnumbered destination";
-        if(!r.number?.trim())add("Inbound",label,"Missing number");
-        if(r.duplicate)add("Inbound",label,"Duplicate number in this tenant");
-        if(r.dialplan_status!=="linked")add("Inbound",label,r.dialplan_status==="cross_domain"?"Dialplan belongs to a different tenant":"Dialplan link unknown");
+        if(!r.number?.trim())add("Inbound",label,"Missing number",label);
+        if(r.duplicate)add("Inbound",label,"Duplicate number in this tenant",label);
+        if(r.dialplan_status!=="linked")add("Inbound",label,r.dialplan_status==="cross_domain"?"Dialplan belongs to a different tenant":"Dialplan link unknown",label);
       }
     });
     const groups=read("Ring groups","ring-groups/servers/"+sid+"/"+id,"groups",(rows:Group[])=>{
       for(const r of rows)if(r.ring_group_enabled===true&&r.member_count===0)
-        add("Ring group",r.ring_group_name||r.ring_group_extension,"Enabled group has no members. Check forwarding and timeout routing.");
+        add("Ring group",r.ring_group_name||r.ring_group_extension,"Enabled group has no members. Check forwarding and timeout routing.",r.ring_group_name||r.ring_group_extension);
     });
     const menus=read("IVR menus","ivrs/servers/"+sid+"/"+id,"menus",(rows:Menu[])=>{
       const map=new Map(rows.map(m=>[m.ivr_menu_uuid,m]));
@@ -132,13 +132,13 @@ export function RoutingAudit({tenant,onExpired}:{tenant:Tenant;onExpired:()=>voi
         const digits=new Set<string>();
         function inspect(route:Route,key:string){
           const dest=route.target?map.get(route.target):undefined;
-          if(route.kind==="ivr"&&(!dest||dest.ivr_menu_enabled===false))add("IVR",m.ivr_menu_name+" · "+key,dest?"Nested menu disabled":"Nested menu missing");
-          if(["unresolved","ambiguous","cross-domain"].includes(route.kind))add("IVR",m.ivr_menu_name+" · "+key,"Review "+route.kind+" route");
+          if(route.kind==="ivr"&&(!dest||dest.ivr_menu_enabled===false))add("IVR",m.ivr_menu_name+" · "+key,dest?"Nested menu disabled":"Nested menu missing",m.ivr_menu_name);
+          if(["unresolved","ambiguous","cross-domain"].includes(route.kind))add("IVR",m.ivr_menu_name+" · "+key,"Review "+route.kind+" route",m.ivr_menu_name);
         }
         for(const o of m.options){
           if(o.ivr_menu_option_enabled===false)continue;
           const digit=o.ivr_menu_option_digits;
-          if(digit&&digits.has(digit))add("IVR",m.ivr_menu_name,"Repeated key "+digit);
+          if(digit&&digits.has(digit))add("IVR",m.ivr_menu_name,"Repeated key "+digit,m.ivr_menu_name);
           digits.add(digit);
           inspect(o.route,"Key "+digit);
         }
@@ -159,8 +159,8 @@ export function RoutingAudit({tenant,onExpired}:{tenant:Tenant;onExpired:()=>voi
       <button onClick={()=>{set(null);turn(0);retry(revision+1)}}>Run again</button></div>
       <p>Read-only checks of configured routes. Call outcomes require call records.</p>
       {warnings.map(m=><p role="alert" key={m}>{m}</p>)}
-      {issues.length?<div className="customer-table"><table><thead><tr><th>Area</th><th>Item</th><th>Review</th></tr></thead>
-        <tbody>{issues.slice(page*50,page*50+50).map((f,i)=><tr key={i}><td>{f.area}</td><td>{f.item}</td><td>{f.reason}</td></tr>)}</tbody>
+      {issues.length?<div className="customer-table"><table><thead><tr><th>Area</th><th>Item</th><th>Review</th>{onNavigate&&<th>Open</th>}</tr></thead>
+        <tbody>{issues.slice(page*50,page*50+50).map((f,i)=><tr key={i}><td>{f.area}</td><td>{f.item}</td><td>{f.reason}</td>{onNavigate&&<td><button onClick={()=>onNavigate(f.area,f.focus)}>Open {f.area==="Inbound"?"Inbound Destinations":f.area==="Ring group"?"Ring Groups":"IVRs"}</button></td>}</tr>)}</tbody>
       </table></div>:<p>{warnings.length?"Incomplete audit. Retry unavailable checks.":"No issues found in the checks performed."}</p>}
       {issues.length>50&&<div className="pbx-actions"><button disabled={!page} onClick={()=>turn(page-1)}>Previous</button>
         <span>Page {page+1}</span><button disabled={(page+1)*50>=issues.length} onClick={()=>turn(page+1)}>Next</button></div>}
