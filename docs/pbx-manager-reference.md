@@ -60,3 +60,14 @@ or caller-input event relation. Configured menu digits are not evidence of the
 caller’s selection. Do not classify a call as stuck in a menu from CDRs alone;
 a separate, test-only event source and validated call/tenant correlation are
 required. No PBX configuration was changed.
+
+
+## Event-socket access gate · 2026-12-17
+
+A connect-and-close probe from CT125 to test PBX VM123 `10.0.0.9:8021` was
+not reachable (`connect_ex=11`); listener state versus ACL is not known. No
+PBX or firewall change was made. Any future test event source must use an
+approved, event-only scope and protected transport. A PBX-local subscriber
+forwarding minimized event fields over verified TLS is preferred to exposing
+ESL on the LAN. No “stuck in IVR” count until event/tenant/CDR correlation is
+validated.
