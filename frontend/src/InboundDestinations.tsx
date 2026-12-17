@@ -24,16 +24,16 @@ function message(status:number,missing:boolean){
   if(status===422)return "The server or customer identifier is invalid.";
   return "Destination request failed (HTTP "+status+").";
 }
-export default function InboundDestinations({onExpired,scope}:{onExpired:()=>void;scope?:Scope}){
-  if(scope)return <Inventory key={scope.server_id+":"+scope.domain_uuid} scope={scope} onExpired={onExpired} embedded/>;
+export default function InboundDestinations({onExpired,scope,initialSearch=""}:{onExpired:()=>void;scope?:Scope;initialSearch?:string}){
+  if(scope)return <Inventory key={scope.server_id+":"+scope.domain_uuid} scope={scope} onExpired={onExpired} initialSearch={initialSearch} embedded/>;
   return <TenantRouting onExpired={onExpired}>{tenant=><Inventory scope={tenant} onExpired={onExpired}/>}</TenantRouting>;
 }
-function Inventory({scope,onExpired,embedded=false}:{scope?:Scope;onExpired:()=>void;embedded?:boolean}){
+function Inventory({scope,onExpired,embedded=false,initialSearch=""}:{scope?:Scope;onExpired:()=>void;embedded?:boolean;initialSearch?:string}){
   const [version,reload]=useState(0);
   const [results,show]=useState<Result[]>([]);
   const [notice,setNotice]=useState("");
   const [busy,loading]=useState(true);
-  const [search,find]=useState("");
+  const [search,find]=useState(initialSearch);
   const [filter,select]=useState("all");
   const [page,turn]=useState(0);
   const sid=scope?.server_id,domain=scope?.domain_uuid;
