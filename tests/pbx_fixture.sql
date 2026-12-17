@@ -32,7 +32,12 @@ CREATE TABLE v_ring_groups(domain_uuid uuid,ring_group_uuid uuid,ring_group_name
 INSERT INTO v_ring_groups(domain_uuid,ring_group_uuid,ring_group_name,ring_group_extension,ring_group_enabled)
  SELECT domain_uuid,gen_random_uuid(),domain_name,'201',true FROM v_domains;
 CREATE TABLE v_ring_group_destinations(domain_uuid uuid,ring_group_uuid uuid,ring_group_destination_uuid uuid);
-CREATE TABLE v_voicemails(domain_uuid uuid,voicemail_uuid uuid,voicemail_id text,voicemail_description text,voicemail_enabled boolean);
+CREATE TABLE v_voicemails(domain_uuid uuid,voicemail_uuid uuid,voicemail_id text,
+ voicemail_description text,voicemail_enabled boolean,greeting_id numeric,
+ voicemail_password text DEFAULT 'never-return',voicemail_mail_to text DEFAULT 'never-return',
+ voicemail_file text DEFAULT 'never-return');
+INSERT INTO v_voicemails(domain_uuid,voicemail_uuid,voicemail_id,voicemail_description,voicemail_enabled,greeting_id)
+ SELECT domain_uuid,gen_random_uuid(),'500','Support mailbox',true,1 FROM v_domains;
 CREATE TABLE v_ivr_menus(domain_uuid uuid,ivr_menu_uuid uuid,ivr_menu_name text,ivr_menu_extension text,
  ivr_menu_parent_uuid uuid,dialplan_uuid uuid,ivr_menu_language text,ivr_menu_dialect text,ivr_menu_voice text,
  ivr_menu_greet_long text,ivr_menu_greet_short text,ivr_menu_invalid_sound text,ivr_menu_exit_sound text,
