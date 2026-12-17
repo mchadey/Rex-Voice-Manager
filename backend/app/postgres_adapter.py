@@ -119,6 +119,21 @@ def extension_forwarding(row,domain,extension):
         "extension":rowdata["extension"],"enabled":rowdata["enabled"],
         "forwarding":forwarding,"follow_me":follow}
 
+def voicemails(row,domain):
+    """Read mailbox configuration metadata only; never fetch credentials or messages."""
+    with connection(row) as conn, conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM public.v_domains WHERE domain_uuid=%s LIMIT 1",(domain,))
+        if not cur.fetchone():
+            raise HTTPException(404,"Customer not found")
+        cur.execute("""SELECT voicemail_uuid,domain_uuid,voicemail_id,
+            voicemail_description,voicemail_enabled,greeting_id
+            FROM public.v_voicemails WHERE domain_uuid=%s
+            ORDER BY voicemail_id,voicemail_uuid LIMIT 1001""",(domain,))
+        rows=cur.fetchall()
+    if len(rows)>1000:
+        raise HTTPException(409,"Mailbox inventory exceeds discovery limit")
+    return {"voicemails":[dict(r) for r in rows],"truncated":False}
+
 RING_GROUPS_BASE="""SELECT r.domain_uuid,r.ring_group_uuid,r.ring_group_name,r.ring_group_extension,
 r.ring_group_strategy,r.ring_group_enabled,r.ring_group_description,r.dialplan_uuid,
 r.ring_group_call_timeout,r.ring_group_timeout_app,r.ring_group_timeout_data,
