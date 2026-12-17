@@ -98,11 +98,14 @@ docker_local exec "$db" psql -X -v ON_ERROR_STOP=1 -U rex -c 'CREATE ROLE rvm_re
 docker_local exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U rex < delivery/enable-test-call-reader.sql
 docker_local exec "$db" psql -XAt -v ON_ERROR_STOP=1 -U rex -c \
   "SELECT has_column_privilege('rvm_reader','public.v_ring_groups','ring_group_extension','SELECT'),
+          has_column_privilege('rvm_reader','public.v_extensions','forward_all_destination','SELECT'),
+          has_column_privilege('rvm_reader','public.v_follow_me_destinations','follow_me_destination','SELECT'),
           has_column_privilege('rvm_reader','public.v_xml_cdr','bridge_uuid','SELECT'),
-          has_column_privilege('rvm_reader','public.v_xml_cdr','caller_id_number','SELECT')" | grep -Fx 't|t|f'
+          has_column_privilege('rvm_reader','public.v_xml_cdr','caller_id_number','SELECT')" | grep -Fx 't|t|t|t|f'
 docker_local exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U rex < delivery/disable-test-call-reader.sql
 docker_local exec "$db" psql -XAt -v ON_ERROR_STOP=1 -U rex -c \
-  "SELECT has_column_privilege('rvm_reader','public.v_xml_cdr','bridge_uuid','SELECT')" | grep -Fx 'f'
+  "SELECT has_column_privilege('rvm_reader','public.v_xml_cdr','bridge_uuid','SELECT'),
+          has_column_privilege('rvm_reader','public.v_follow_me_destinations','follow_me_destination','SELECT')" | grep -Fx 'f|f'
 
 # Restore only this run's synthetic database inside the disposable namespace.
 docker_local exec "$db" createdb -U rex rex_restore_test
