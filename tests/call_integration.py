@@ -43,6 +43,8 @@ req(path+"00000000-0000-0000-0000-000000000003/source",404,enrollment)
 req(source_url,422,{**enrollment,"start_at":"2026-12-20T00:00:00Z"})
 put(source_url,200,{"enabled":True,"timezone":"America/Toronto"})
 put(source_url,200,{"enabled":True,"timezone":"America/Toronto"})
+with fixture_connection({"host":"192.0.2.1"}) as src:
+ assert calls.route_directory(src,UUID(a))["201"]=="staff"
 sql("""INSERT INTO v_xml_cdr(xml_cdr_uuid,domain_uuid,start_stamp,direction,missed_call,duration)
  SELECT md5(n::text)::uuid,d.domain_uuid,now()-interval '1 hour','inbound',n%2=0,30
  FROM v_domains d CROSS JOIN generate_series(1,501) n""")
