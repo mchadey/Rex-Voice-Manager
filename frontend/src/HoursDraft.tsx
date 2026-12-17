@@ -2,8 +2,40 @@ import {useState} from "react";
 import type {Tenant} from "./TenantRouting";
 
 type Shift={id:number;day:number;start:string;end:string};
+type HolidayPreset=""|"federal"|"ontario";
+type HolidaySuggestion={name:string;date:string};
 const weekdays=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const dayLength=1440,week=dayLength*7;
+function dateText(date:Date){return date.toISOString().slice(0,10)}
+function nthWeekday(year:number,month:number,weekday:number,n:number){
+ const first=new Date(Date.UTC(year,month-1,1));
+ return new Date(Date.UTC(year,month-1,1+((weekday-first.getUTCDay()+7)%7)+(n-1)*7));
+}
+function easterSunday(year:number){
+ const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4;
+ const f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30;
+ const i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+ const month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;
+ return new Date(Date.UTC(year,month-1,day));
+}
+function holidaySuggestions(year:number,preset:Exclude<HolidayPreset,"">):HolidaySuggestion[]{
+ const easter=easterSunday(year);easter.setUTCDate(easter.getUTCDate()-2);
+ const victoria=new Date(Date.UTC(year,4,24));
+ victoria.setUTCDate(24-((victoria.getUTCDay()+6)%7));
+ const canadaDay=new Date(Date.UTC(year,6,1));
+ if(preset==="ontario"&&canadaDay.getUTCDay()===0)canadaDay.setUTCDate(2);
+ const common=[
+  {name:"New Year's Day",date:`${year}-01-01`},{name:"Good Friday",date:dateText(easter)},
+  {name:"Victoria Day",date:dateText(victoria)},{name:"Canada Day",date:dateText(canadaDay)},
+  {name:"Labour Day",date:dateText(nthWeekday(year,9,1,1))},
+  {name:"Thanksgiving Day",date:dateText(nthWeekday(year,10,1,2))},
+  {name:"Christmas Day",date:`${year}-12-25`},{name:"Boxing Day",date:`${year}-12-26`}
+ ];
+ return preset==="federal"?[
+  ...common.slice(0,5),{name:"National Day for Truth and Reconciliation",date:`${year}-09-30`},
+  ...common.slice(5,6),{name:"Remembrance Day",date:`${year}-11-11`},...common.slice(6)
+ ]:[common[0],{name:"Family Day",date:dateText(nthWeekday(year,2,1,3))},...common.slice(1)];
+}
 function minutes(time:string){
   const [hours,mins]=time.split(":").map(Number);
   return hours*60+mins;
@@ -26,6 +58,8 @@ export default function HoursDraft({tenant}:{tenant:Tenant}){
   const [zone,setZone]=useState("");
   const [shifts,setShifts]=useState<Shift[]>([]);
   const [closures,setClosures]=useState<string[]>([]);
+  const [holidayPreset,setHolidayPreset]=useState<HolidayPreset>("");
+  const [holidayYear,setHolidayYear]=useState(new Date().getFullYear());
   const [date,chooseDate]=useState("");
   const [at,simulate]=useState("");
   const [next,advance]=useState(1);
@@ -45,6 +79,9 @@ export default function HoursDraft({tenant}:{tenant:Tenant}){
   const pos=clock?new Date(localDate+"T00:00:00Z").getUTCDay()*dayLength+minutes(clock):NaN;
   const open=ranges.some(r=>[pos,pos+week].some(t=>t>=r.from&&t<r.until));
   const valid=validZone&&shifts.length>0&&!errors.length;
+  const validHolidayYear=Number.isInteger(holidayYear)&&holidayYear>=2000&&holidayYear<=2100;
+  const holidays=holidayPreset&&validHolidayYear?holidaySuggestions(holidayYear,holidayPreset):[];
+  const missingHolidays=holidays.filter(h=>!closures.includes(h.date));
   function download(){
     if(!valid)return;
     const draft={schema:"rvm.hours.v1",state:"draft",server_id:tenant.server_id,domain_uuid:tenant.domain_uuid,
@@ -75,6 +112,16 @@ export default function HoursDraft({tenant}:{tenant:Tenant}){
     {errors.map((e,i)=><p key={i} role="alert">{e}</p>)}
     <h3>Holidays and closures</h3>
     <p>Enter observed dates manually. A closure overrides every shift on that local date.</p>
+    <div className="customer-filters">
+      <label>Holiday calendar<select value={holidayPreset} onChange={e=>setHolidayPreset(e.target.value as HolidayPreset)}>
+        <option value="">Choose a jurisdiction</option><option value="ontario">Ontario public holidays</option><option value="federal">Federal general holidays</option>
+      </select></label>
+      <label>Calendar year<input type="number" min="2000" max="2100" value={holidayYear} onChange={e=>setHolidayYear(Number(e.target.value))}/></label>
+    </div>
+    {!validHolidayYear&&<p role="alert">Choose a calendar year from 2000 to 2100.</p>}
+    <p>Suggested calendar dates only. Substitute days and tenant-specific closures are not inferred; verify dates for this customer before exporting. Sources: <a href="https://www.ontario.ca/document/your-guide-employment-standard-act-0/public-holidays" target="_blank" rel="noreferrer">Ontario public holidays</a> and <a href="https://www.canada.ca/en/services/jobs/workplace/federal-labour-standards/vacations-holidays.html" target="_blank" rel="noreferrer">federal general holidays</a>.</p>
+    <ul aria-label="Suggested holidays">{holidays.map(h=><li key={h.name}>{h.name} · {h.date}{closures.includes(h.date)?" · Added":""}</li>)}</ul>
+    <button disabled={!validHolidayYear||!holidayPreset||!missingHolidays.length} onClick={()=>setClosures([...new Set([...closures,...missingHolidays.map(h=>h.date)])].sort())}>Add missing suggested dates</button>
     <div className="hours-row"><label>Closed date<input type="date" value={date} onChange={e=>chooseDate(e.target.value)}/></label>
       <button disabled={!date||closures.includes(date)} onClick={()=>{setClosures([...closures,date].sort());chooseDate("")}}>Add closure</button></div>
     {closures.map(d=><p key={d}>{d} <button className="customer-back" onClick={()=>setClosures(closures.filter(x=>x!==d))}>Remove closure</button></p>)}
