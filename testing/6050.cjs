@@ -8,7 +8,7 @@ const assert=require("node:assert/strict")
 p.setDefaultTimeout(4000)
 const mock={}
 new Function('window','location',fs.readFileSync("staging125/fixtures.js","utf8"))(mock,{hash:""})
-let inbound="missing",summary="missing";const inboundQueries=[]
+let inbound="missing",summary="missing",archive="missing";const inboundQueries=[],archiveQueries=[]
 await p.route("**/*", async r=>{
  const url=new URL(r.request().url())
  assert.equal(url.origin,"http://10.0.0.78:6050")
@@ -18,7 +18,11 @@ await p.route("**/*", async r=>{
  if(url.pathname==="/api/pbx/servers")return r.fulfill({json:[{id:1,host:"10.0.0.9",name:"Test",enabled:true},{id:2,host:"192.0.2.5",name:"Other",enabled:true}]})
  if(url.pathname.startsWith("/api/calls/")){
    if(url.pathname==="/api/calls/sources")return r.fulfill({status:404,json:{detail:"Not Found"}})
-   if(url.pathname==="/api/calls/1/demo0")return r.fulfill({status:404,json:{detail:"Not Found"}})
+   if(url.pathname==="/api/calls/1/demo0"){
+     archiveQueries.push(Object.fromEntries(url.searchParams.entries()))
+     if(archive==="missing")return r.fulfill({status:404,json:{detail:"Not Found"}})
+     return r.fulfill({json:{since:"2026-12-10T00:00:00Z",through:"2026-12-17T00:00:00Z",more:url.searchParams.get("offset")==="0",entries:[{started:"2026-12-17T15:00:00Z",direction:"inbound",duration:42,answered:false,missed:true}],totals:{legs:1,answered:0,missed:1,unclassified:0}}})
+   }
    assert.equal(url.pathname,"/api/calls/1/demo0/summary")
    if(summary==="missing")return r.fulfill({status:404,json:{detail:"Not Found"}})
    const heatmap=Array.from({length:7},()=>Array(24).fill(0));heatmap[0][10]=4
@@ -172,7 +176,20 @@ console.log("PASS tenant call summary unavailable state, counts and heat map")
 console.log("Call summary tabs:",await p.locator(".customer-tabs").innerText())
 await p.getByRole("button",{name:"Call history",exact:true}).click()
 await p.getByText(/No enabled call archive for this tenant and PBX configuration/).waitFor()
-console.log("PASS MFA-gated call history tab, tenant-scoped archive request and unavailable state")
+archive="ready"
+await p.getByRole("button",{name:"Reload history"}).click()
+await p.getByRole("table").filter({has: p.getByText("inbound")}).waitFor()
+assert.equal(await p.getByText("42 s").innerText(),"42 s")
+assert.equal(await p.getByText("Marked missed").locator("..").innerText().then(x=>x.includes("1")),true)
+assert.equal(archiveQueries.at(-1).days,"7")
+assert.equal(archiveQueries.at(-1).missed_only,"false")
+await p.getByLabel("Show records").selectOption("missed")
+await p.waitForTimeout(100)
+assert.equal(archiveQueries.at(-1).missed_only,"true")
+await p.getByLabel("Report period").selectOption("30")
+await p.waitForTimeout(100)
+assert.equal(archiveQueries.at(-1).days,"30")
+console.log("PASS MFA-gated tenant archive unavailable and populated states, filters and API query scope")
 console.log("PASS inbound 404, 503, empty, populated, filters and domain scope")
 console.log("PASS 6050 release, server restriction and nested IVR navigation")
 }finally{await b.close()}
