@@ -97,8 +97,9 @@ PY
 docker_local exec "$db" psql -X -v ON_ERROR_STOP=1 -U rex -c 'CREATE ROLE rvm_reader'
 docker_local exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U rex < delivery/enable-test-call-reader.sql
 docker_local exec "$db" psql -XAt -v ON_ERROR_STOP=1 -U rex -c \
-  "SELECT has_column_privilege('rvm_reader','public.v_xml_cdr','bridge_uuid','SELECT'),
-          has_column_privilege('rvm_reader','public.v_xml_cdr','caller_id_number','SELECT')" | grep -Fx 't|f'
+  "SELECT has_column_privilege('rvm_reader','public.v_ring_groups','ring_group_extension','SELECT'),
+          has_column_privilege('rvm_reader','public.v_xml_cdr','bridge_uuid','SELECT'),
+          has_column_privilege('rvm_reader','public.v_xml_cdr','caller_id_number','SELECT')" | grep -Fx 't|t|f'
 docker_local exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U rex < delivery/disable-test-call-reader.sql
 docker_local exec "$db" psql -XAt -v ON_ERROR_STOP=1 -U rex -c \
   "SELECT has_column_privilege('rvm_reader','public.v_xml_cdr','bridge_uuid','SELECT')" | grep -Fx 'f'
