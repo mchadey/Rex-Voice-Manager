@@ -72,6 +72,53 @@ def extensions(row,domain=None,extension=None):
             records=cur.fetchall()
     return [dict(record,server_id=row["id"],server_name=row["name"]) for record in records]
 
+def extension_forwarding(row,domain,extension):
+    """Read bounded forwarding and Follow Me settings for one tenant extension."""
+    with connection(row) as conn, conn.cursor() as cur:
+        cur.execute("""SELECT extension_uuid,domain_uuid,extension,enabled,
+            forward_all_enabled,forward_all_destination,
+            forward_busy_enabled,forward_busy_destination,
+            forward_no_answer_enabled,forward_no_answer_destination,
+            forward_user_not_registered_enabled,forward_user_not_registered_destination,
+            follow_me_uuid,follow_me_enabled
+            FROM public.v_extensions WHERE domain_uuid=%s AND extension_uuid=%s LIMIT 2""",
+            (domain,extension))
+        matches=cur.fetchall()
+        if not matches:
+            raise HTTPException(404,"Extension not found in this customer")
+        if len(matches)>1:
+            raise HTTPException(409,"Extension reference is ambiguous")
+        rowdata=matches[0]
+        follow_id=rowdata["follow_me_uuid"]
+        follow=None
+        if follow_id:
+            cur.execute("""SELECT follow_me_uuid,follow_me_enabled,follow_me_ignore_busy
+                FROM public.v_follow_me WHERE domain_uuid=%s AND follow_me_uuid=%s LIMIT 2""",
+                (domain,follow_id))
+            profiles=cur.fetchall()
+            if len(profiles)>1:
+                raise HTTPException(409,"Follow Me profile is ambiguous")
+            profile=profiles[0] if profiles else None
+            cur.execute("""SELECT follow_me_destination_uuid,follow_me_destination,
+                follow_me_delay,follow_me_timeout,follow_me_order
+                FROM public.v_follow_me_destinations
+                WHERE domain_uuid=%s AND follow_me_uuid=%s
+                ORDER BY follow_me_order NULLS LAST,follow_me_destination_uuid LIMIT 101""",
+                (domain,follow_id))
+            destinations=cur.fetchall()
+            follow={"enabled":rowdata["follow_me_enabled"],
+                "profile_enabled":profile["follow_me_enabled"] if profile else None,
+                "ignore_busy":profile["follow_me_ignore_busy"] if profile else None,
+                "incomplete":profile is None,"truncated":len(destinations)>100,
+                "destinations":[dict(d) for d in destinations[:100]]}
+    forwarding={"all":{"enabled":rowdata["forward_all_enabled"],"destination":rowdata["forward_all_destination"]},
+        "busy":{"enabled":rowdata["forward_busy_enabled"],"destination":rowdata["forward_busy_destination"]},
+        "no_answer":{"enabled":rowdata["forward_no_answer_enabled"],"destination":rowdata["forward_no_answer_destination"]},
+        "not_registered":{"enabled":rowdata["forward_user_not_registered_enabled"],"destination":rowdata["forward_user_not_registered_destination"]}}
+    return {"extension_uuid":str(rowdata["extension_uuid"]),"domain_uuid":str(rowdata["domain_uuid"]),
+        "extension":rowdata["extension"],"enabled":rowdata["enabled"],
+        "forwarding":forwarding,"follow_me":follow}
+
 RING_GROUPS_BASE="""SELECT r.domain_uuid,r.ring_group_uuid,r.ring_group_name,r.ring_group_extension,
 r.ring_group_strategy,r.ring_group_enabled,r.ring_group_description,r.dialplan_uuid,
 r.ring_group_call_timeout,r.ring_group_timeout_app,r.ring_group_timeout_data,
