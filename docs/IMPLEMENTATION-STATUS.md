@@ -211,3 +211,19 @@ is the group extension. Synthetic integration coverage verifies the ring-group
 route is resolved for the fixture tenant. `bash verify-build.sh` passed,
 including the 501-leg archive, tenant boundaries, grants/rollback and isolated
 dump/restore. No PBX CDR rows were read and no live service was changed.
+
+
+## Ring-group call-summary access gate · 2026-12-17
+
+Call collection route evidence now includes enabled ring-group extensions and
+source enrollment verifies the reader can access the exact ring-group columns
+used by that query. The repo now contains the narrow test-PBX reader grant and
+role-membership rollback scripts. The grant adds only `domain_uuid`,
+`ring_group_extension`, and `ring_group_enabled` on `v_ring_groups`; it grants
+no write privilege and reads no CDR data.
+
+Verification passed: `bash verify-build.sh`, including the 501-leg synthetic
+archive/summary suite, schema and tenant checks, strict TLS/read-only adapter
+tests, positive/negative grant assertions, rollback, and isolated database
+dump/restore. No PBX CDR rows or live grants were accessed. The reader grant
+has not been applied to VM123.
