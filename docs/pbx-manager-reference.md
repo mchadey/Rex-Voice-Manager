@@ -27,3 +27,16 @@ All Phase 2 discovery remains read-only. Do not introduce write access early mer
 ## Phase 2E.2 review
 
 Reviewed upstream c251b60 branch head and diffs 62214725 (combined editors), 808b7470 (route labels and tests), fe632e2f (typed draft references). Adapted combined read-only detail, tenant-local typed route resolution, repeat and voicemail distinction, regression tests. Raw arbitrary route parameters withheld from API. No write functionality imported. Native populated-data compatibility remains pending.
+
+
+## 2E.6A read-only forwarding and Follow Me · 2026-12-17
+
+Inspected public PostgreSQL catalog metadata on test PBX VM123 through the
+configured TLS-verified, read-only adapter. Verified native extension
+forwarding columns and the `v_follow_me` / `v_follow_me_destinations` views;
+no extension or destination rows were read. Adapted a tenant-scoped detail
+endpoint and extension UI using only forwarding flags/destinations and ordered
+Follow Me destination metadata. Passwords, dial strings, prompts, voicemail
+content and greeting payloads are excluded. The least-privilege test reader
+SQL is staged but has not been applied. Synthetic integration and browser
+coverage passed.
