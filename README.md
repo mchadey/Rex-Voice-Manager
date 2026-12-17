@@ -59,3 +59,6 @@ candidate backend can be discarded because it has not been deployed.
 
 
 Customer routing-audit findings open the matching tenant-scoped inbound, ring-group, or IVR list with the audited item prefilled in search. This navigation is read-only and does not change PBX configuration.
+
+
+Business-hours exports can include selected inbound destination references for review planning. The schedule and route association remain a local draft; the app does not read native time conditions or write PBX configuration.
