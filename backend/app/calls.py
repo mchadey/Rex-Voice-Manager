@@ -74,6 +74,7 @@ def verify_source(sid:int,domain:UUID):
             AND table_name='v_xml_cdr'""").fetchall()
         src.execute("SELECT domain_uuid,extension,enabled FROM public.v_extensions LIMIT 0")
         src.execute("SELECT domain_uuid,ivr_menu_extension,ivr_menu_enabled FROM public.v_ivr_menus LIMIT 0")
+        src.execute("SELECT domain_uuid,ring_group_extension,ring_group_enabled FROM public.v_ring_groups LIMIT 0")
     if not tenant:
         raise HTTPException(404,"Tenant not found on this PBX")
     actual={r["column_name"]:r["data_type"] for r in columns}
