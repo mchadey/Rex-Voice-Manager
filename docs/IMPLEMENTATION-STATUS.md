@@ -158,3 +158,22 @@ the tenant call-source lifecycle and authorization suite, 501 synthetic CDR
 legs, column-grant rollback, and isolated database dump/restore. No real PBX
 CDR rows were queried. No CT125 deployment, migration, or collection change
 occurred. Live backup/restore and trusted HTTPS gates remain open.
+
+
+## Call history release integration · 2026-12-17
+
+Wired the MFA-gated, tenant-scoped Call history view into the isolated 6050
+release source and regenerated its self-contained local HTML bundle. This is a
+prepared release artifact only; it has not been published to CT125. The existing
+backend returns 404 for the archive endpoint, and the UI reports that the
+archive is unavailable for the selected tenant/PBX configuration.
+
+Verification passed: `npm run build` and `node bundle.mjs` in
+`release6050`, followed by `node testing/6050.cjs`. The synthetic browser run
+passed responsive layout, tenant scoping, summary/heat-map, and MFA-gated
+archive unavailable-state checks. No deployment or live data access occurred.
+
+Current next task: complete the isolated call archive API-to-UI contract with
+synthetic fixtures and retain the live backup, TLS, and backend release gates
+before any CT125 deployment. The tested 6050 bundle remains local until a
+separately authorized release window.
