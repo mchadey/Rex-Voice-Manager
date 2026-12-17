@@ -4,8 +4,8 @@ type Member={ring_group_destination_uuid:string;destination_number:string|null;d
 export type Group={ring_group_uuid:string;ring_group_name:string;ring_group_extension:string;ring_group_strategy:string;ring_group_enabled:boolean|null;ring_group_description:string|null;member_count:number;members?:Member[];members_truncated?:boolean;ring_group_call_timeout:number|null;ring_group_timeout_app:string|null;ring_group_timeout_data:string|null;ring_group_forward_enabled:boolean|null;ring_group_forward_destination:string|null;ring_group_caller_id_name:string|null;ring_group_caller_id_number:string|null;ring_group_call_screen_enabled:boolean|null;ring_group_call_forward_enabled:boolean|null;ring_group_follow_me_enabled:boolean|null;dialplan_uuid:string|null};
 const status=(v:boolean|null)=>v===true?"Enabled":v===false?"Disabled":"Unknown";
 const value=(v:string|number|null|undefined)=>v===null||v===undefined||v===""?"Not set":String(v);
-export default function RingGroups({server,domain,onExpired}:{server:number;domain:string;onExpired:()=>void}){
- const [rows,setRows]=useState<Group[]>([]),[selected,setSelected]=useState<Group|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState(""),[warning,setWarning]=useState(""),[loaded,setLoaded]=useState(false),[search,setSearch]=useState(""),[filter,setFilter]=useState("all");
+export default function RingGroups({server,domain,onExpired,initialSearch=""}:{server:number;domain:string;onExpired:()=>void;initialSearch?:string}){
+ const [rows,setRows]=useState<Group[]>([]),[selected,setSelected]=useState<Group|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState(""),[warning,setWarning]=useState(""),[loaded,setLoaded]=useState(false),[search,setSearch]=useState(initialSearch),[filter,setFilter]=useState("all");
  const generation=useRef(0);
  const base="/api/ring-groups/servers/"+server+"/"+encodeURIComponent(domain);
  async function api(path:string){const r=await fetch(path);if(r.status===401){onExpired();throw Error("Session expired")}if(!r.ok)throw Error("Ring group discovery unavailable; check server and reader permissions.");return r.json()}
