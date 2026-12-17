@@ -14,9 +14,11 @@ await p.route("**/*", async r=>{
  assert.equal(url.origin,"http://10.0.0.78:6050")
  assert.equal(r.request().method(),"GET")
  if(url.pathname==="/")return r.fulfill({path:"release6050/index-6050.html"})
+ if(url.pathname==="/api/auth/me")return r.fulfill({json:{username:"Synthetic Admin",role:"admin",mfa_enabled:true}})
  if(url.pathname==="/api/pbx/servers")return r.fulfill({json:[{id:1,host:"10.0.0.9",name:"Test",enabled:true},{id:2,host:"192.0.2.5",name:"Other",enabled:true}]})
  if(url.pathname.startsWith("/api/calls/")){
    if(url.pathname==="/api/calls/sources")return r.fulfill({status:404,json:{detail:"Not Found"}})
+   if(url.pathname==="/api/calls/1/demo0")return r.fulfill({status:404,json:{detail:"Not Found"}})
    assert.equal(url.pathname,"/api/calls/1/demo0/summary")
    if(summary==="missing")return r.fulfill({status:404,json:{detail:"Not Found"}})
    const heatmap=Array.from({length:7},()=>Array(24).fill(0));heatmap[0][10]=4
@@ -167,6 +169,10 @@ await p.getByRole("table",{name:"Inbound call heat map"}).waitFor()
 await p.getByRole("heading",{name:"Staff answered"}).waitFor()
 assert.equal(await p.getByTitle("Mon 10:00 · 4 incoming calls").innerText(),"4")
 console.log("PASS tenant call summary unavailable state, counts and heat map")
+console.log("Call summary tabs:",await p.locator(".customer-tabs").innerText())
+await p.getByRole("button",{name:"Call history",exact:true}).click()
+await p.getByText(/No enabled call archive for this tenant and PBX configuration/).waitFor()
+console.log("PASS MFA-gated call history tab, tenant-scoped archive request and unavailable state")
 console.log("PASS inbound 404, 503, empty, populated, filters and domain scope")
 console.log("PASS 6050 release, server restriction and nested IVR navigation")
 }finally{await b.close()}
