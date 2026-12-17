@@ -125,3 +125,12 @@ PostgreSQL accepting connections. This confirms network and service
 reachability only. It does not verify TLS peer
 identity, RVM's stored PBX credentials, the runtime reader grant, or an
 application-level PBX read.
+
+## CT125 Docker access enabled · 2026-12-16
+
+The owner added `hadey-stage` to CT125's `docker` group. A fresh pinned SSH
+session confirmed the group is active and showed the RVM web, API, and database
+containers running; API and database healthchecks were healthy. This enables
+Docker-based development work on CT125. It does not provide Proxmox backup
+rights or a trusted certificate. No image was rebuilt, no service restarted,
+no migration ran, and collection remains disabled pending recovery and TLS.
