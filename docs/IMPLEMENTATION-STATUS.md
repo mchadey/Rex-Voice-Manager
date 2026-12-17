@@ -347,3 +347,22 @@ or plaintext ESL listener to the LAN. The collector must correlate event IDs
 to tenant-scoped CDR legs and discard caller identifiers and media. Until that
 exists, keep the UI's conservative CDR label and do not report a stuck-in-IVR
 count. CT125 remains unchanged.
+
+
+## 2E.7 customer business hierarchy · 2026-12-17
+
+The customer workspace now resolves `domain_parent_uuid` into readable,
+PBX-scoped business breadcrumbs. Hierarchy names are included in search and
+shown in customer details. Missing parents, cycles, and paths deeper than 32
+levels are reported safely; parent identity never crosses PBX server scope.
+No customer data was queried live; the browser checks use synthetic fixtures.
+
+Verification passed: TypeScript/Vite builds for the integration and prepared
+6050 frontends, prepared bundle generation, and `node testing/6050.cjs`. The
+browser suite checks nested hierarchy, parent-name search, business-parent
+detail, missing-parent and cyclic-parent behavior. Source commit:
+`24e33a3ad57b0d899e7c2d9444cb74b393e90383`; regression-test commit:
+`4bb3954f8a06e3c867d2b64b66fb055e2a9e76f6`. No preview deployment or PBX
+change occurred. Continue the remaining read-only 2E.7 workspace/navigation
+review; CT125 recovery restore and TLS/backend-publisher gates still block
+deployment. IVR event-source work remains deferred as requested.
