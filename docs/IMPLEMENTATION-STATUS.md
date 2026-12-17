@@ -366,3 +366,25 @@ detail, missing-parent and cyclic-parent behavior. Source commit:
 change occurred. Continue the remaining read-only 2E.7 workspace/navigation
 review; CT125 recovery restore and TLS/backend-publisher gates still block
 deployment. IVR event-source work remains deferred as requested.
+
+
+## 2E.5/6 Canadian holiday closure presets · 2026-12-17
+
+Expanded the local business-hours draft with optional Ontario public-holiday
+and federal general-holiday calendars. Dates are calculated for a selected
+year, duplicate dates are skipped, and added closures remain part of the
+exportable draft. The jurisdiction starts unselected. The UI states that
+substitute days and tenant-specific dates are not inferred. Ontario and federal
+official source links are included; other provinces/territories can still use
+manual closure dates. No schedule write API, PBX change or migration was added.
+
+Verification passed: Vite/TypeScript builds for both integration and prepared
+6050 frontends, prepared bundle generation, and `node testing/6050.cjs`. Browser
+coverage checks Ontario 2027 Family Day, Ontario's Sunday Canada Day adjustment
+in 2029, federal Truth and Reconciliation Day, draft export, deduplication,
+closure override and existing overnight/overlap behavior. Source change:
+`0bce954cb40fa826835cd5e59b222acdf86213a2`; browser test:
+`c2094ae1fe941a6276e62c51f64a3f3b2afcdfd2`. No deployment occurred.
+Continue with routing navigation and schedule relationship review; IVR event
+capture remains deferred. CT125 backup restore and trusted HTTPS/backend
+publisher remain deployment blockers.
