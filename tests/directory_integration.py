@@ -9,6 +9,7 @@ req(root+"/1/"+b,404)
 req(root+"/2/"+a,404)
 req("/api/extensions/servers/1?domain="+a,403)
 req(f"/api/extensions/servers/1/{a}/{extension_id}/forwarding",403)
+req(f"/api/voicemails/servers/1/{a}",403)
 data = req(root+"/1/"+a,200)
 assert data == {"domain":"alpha.invalid","truncated":False,
                 "entries":[{"extension":"101","first":None,"last":None}]}
