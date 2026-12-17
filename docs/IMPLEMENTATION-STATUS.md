@@ -328,3 +328,22 @@ correlation design, then request the minimum test-PBX configuration permission
 if required. In parallel, continue read-only PBX inventory integration. CT125
 remains unchanged; its recovery restore and trusted HTTPS gate still block any
 backend deployment.
+
+
+## Test PBX event-socket reachability check · 2026-12-17
+
+From CT125's RVM API container, a TCP connect-and-close probe to the test PBX
+VM123 at `10.0.0.9:8021` returned `connect_ex=11` (not reachable). No Event
+Socket authentication, commands, or reads were attempted. This result does not
+distinguish a closed listener from a network ACL. No firewall or PBX setting
+was changed.
+
+To implement real-time IVR interaction evidence, an authorized VM123 PBX
+administrator must first provide an isolated test-only event source reachable
+from an approved collector, with event-only credentials and a protected
+transport. Prefer a local PBX-side subscriber that forwards minimized,
+tenant-scoped event fields over verified TLS; do not expose an unauthenticated
+or plaintext ESL listener to the LAN. The collector must correlate event IDs
+to tenant-scoped CDR legs and discard caller identifiers and media. Until that
+exists, keep the UI's conservative CDR label and do not report a stuck-in-IVR
+count. CT125 remains unchanged.
