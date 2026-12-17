@@ -200,3 +200,14 @@ call-history result. It verifies next/previous offsets, the page indicator,
 end-of-results behavior, and preservation of the missed-only filter across
 pages. `node testing/6050.cjs` passed with the full tenant scoping, summary,
 responsive layout, and call-history checks. No live service or PBX was changed.
+
+
+## Ring-group call-summary route evidence · 2026-12-17
+
+Extended the bounded tenant route directory to include enabled ring-group
+extensions as staff routes. This prevents calls routed through an enabled ring
+group from being classified as unknown solely because their first destination
+is the group extension. Synthetic integration coverage verifies the ring-group
+route is resolved for the fixture tenant. `bash verify-build.sh` passed,
+including the 501-leg archive, tenant boundaries, grants/rollback and isolated
+dump/restore. No PBX CDR rows were read and no live service was changed.
