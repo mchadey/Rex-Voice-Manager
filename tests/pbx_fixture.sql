@@ -5,9 +5,19 @@ INSERT INTO v_domains VALUES ('00000000-0000-0000-0000-000000000001','alpha.inva
 CREATE TABLE v_extensions(domain_uuid uuid, extension_uuid uuid, extension text, number_alias text,
  directory_first_name text, directory_last_name text, description text, enabled boolean,
  effective_caller_id_name text, effective_caller_id_number text, outbound_caller_id_name text,
- outbound_caller_id_number text, password text DEFAULT 'never-return');
+ outbound_caller_id_number text, forward_all_enabled boolean DEFAULT false,
+ forward_all_destination text, forward_busy_enabled boolean DEFAULT false,
+ forward_busy_destination text, forward_no_answer_enabled boolean DEFAULT false,
+ forward_no_answer_destination text, forward_user_not_registered_enabled boolean DEFAULT false,
+ forward_user_not_registered_destination text, follow_me_uuid uuid,
+ follow_me_enabled boolean DEFAULT false, password text DEFAULT 'never-return');
 INSERT INTO v_extensions(domain_uuid,extension_uuid,extension,enabled)
  SELECT domain_uuid,gen_random_uuid(),'101',true FROM v_domains;
+CREATE TABLE v_follow_me(domain_uuid uuid,follow_me_uuid uuid,follow_me_enabled boolean,
+ follow_me_ignore_busy boolean,dial_string text);
+CREATE TABLE v_follow_me_destinations(domain_uuid uuid,follow_me_uuid uuid,
+ follow_me_destination_uuid uuid,follow_me_destination text,follow_me_delay numeric,
+ follow_me_timeout numeric,follow_me_order numeric,follow_me_prompt text);
 CREATE TABLE v_gateways(domain_uuid uuid,gateway_uuid uuid,gateway text,proxy text,register boolean,
  enabled boolean,description text,register_transport text,profile text,expire_seconds int,retry_seconds int,
  channels int,register_proxy text,outbound_proxy text,password text DEFAULT 'never-return');
