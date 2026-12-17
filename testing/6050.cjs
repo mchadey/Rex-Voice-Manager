@@ -16,6 +16,18 @@ await p.route("**/*", async r=>{
  if(url.pathname==="/")return r.fulfill({path:"release6050/index-6050.html"})
  if(url.pathname==="/api/auth/me")return r.fulfill({json:{username:"Synthetic Admin",role:"admin",mfa_enabled:true}})
  if(url.pathname==="/api/pbx/servers")return r.fulfill({json:[{id:1,host:"10.0.0.9",name:"Test",enabled:true},{id:2,host:"192.0.2.5",name:"Other",enabled:true}]})
+ if(url.pathname==="/api/customers/servers/1")return r.fulfill({json:{truncated:false,customers:[
+   {server_id:1,server_name:"Test",domain_uuid:"demo0",domain_name:"maple.example",domain_description:"Maple Office",domain_parent_uuid:null,domain_enabled:true,extension_count:3},
+   {server_id:1,server_name:"Test",domain_uuid:"demo1",domain_name:"cedar.example",domain_description:"Cedar Studio",domain_parent_uuid:"demo0",domain_enabled:true,extension_count:3},
+   {server_id:1,server_name:"Test",domain_uuid:"orphan",domain_name:"orphan.example",domain_description:"Orphan",domain_parent_uuid:"missing",domain_enabled:true,extension_count:0},
+   {server_id:1,server_name:"Test",domain_uuid:"cycle-a",domain_name:"cycle-a.example",domain_description:"Cycle A",domain_parent_uuid:"cycle-b",domain_enabled:true,extension_count:0},
+   {server_id:1,server_name:"Test",domain_uuid:"cycle-b",domain_name:"cycle-b.example",domain_description:"Cycle B",domain_parent_uuid:"cycle-a",domain_enabled:true,extension_count:0}
+ ]}})
+ if(url.pathname==="/api/customers/servers/1/demo1"){
+   const d=await mock.fetch(url.pathname+url.search),json=await d.json();json.domain_parent_uuid="demo0"
+   return r.fulfill({status:d.status,json})
+ }
+
  if(url.pathname.startsWith("/api/calls/")){
    if(url.pathname==="/api/calls/sources")return r.fulfill({status:404,json:{detail:"Not Found"}})
    if(url.pathname==="/api/calls/1/demo0"){
@@ -134,6 +146,15 @@ assert.equal(await p.getByText("2025550101").count(),0)
 assert.equal(await tenant.locator("option").filter({hasText:"Cedar"}).count(),0)
 console.log("PASS tenant-first loading, query scope, switching, search and routing audit")
 await nav("Customers")
+await p.getByRole("row").filter({hasText:"cedar.example"}).getByText("Maple Office › Cedar Studio").waitFor()
+await p.getByRole("row").filter({hasText:"orphan.example"}).getByText(/Parent not discovered/).waitFor()
+await p.getByRole("row").filter({hasText:"cycle-a.example"}).getByText(/Hierarchy cycle/).waitFor()
+await p.getByLabel("Search").fill("Maple Office")
+assert.equal(await p.getByRole("row").filter({hasText:"cedar.example"}).count(),1)
+await p.getByLabel("Search").fill("")
+await p.getByRole("row").filter({hasText:"cedar.example"}).getByText("View").click()
+assert.equal(await p.locator(".customer-details").innerText().then(x=>x.includes("Business parent\nMaple Office")),true)
+await p.getByRole("button",{name:/All customers/}).click()
 await p.getByRole("row").filter({hasText:"maple.example"}).getByText("View").click()
 await p.locator("main").getByText("Inbound Destinations",{exact:true}).click()
 await p.getByText("2025550100").waitFor()
