@@ -191,3 +191,12 @@ backend deployment, restore the archive to an isolated, unused guest ID and
 validate it without attaching production traffic. CT125 still has only SSH and
 HTTP 6050 listeners; no HTTPS listener was found. No application, database,
 PBX, or guest configuration was changed.
+
+
+## Call archive pagination acceptance · 2026-12-17
+
+Extended the synthetic 6050 browser coverage to page through a populated
+call-history result. It verifies next/previous offsets, the page indicator,
+end-of-results behavior, and preservation of the missed-only filter across
+pages. `node testing/6050.cjs` passed with the full tenant scoping, summary,
+responsive layout, and call-history checks. No live service or PBX was changed.
