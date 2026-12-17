@@ -53,6 +53,23 @@ assert {d["dialplan_status"] for d in alpha_rows}=={"linked","cross_domain","unk
 assert all(d["duplicate"] == (d["number"]=="100") for d in alpha_rows)
 assert len(beta_rows)==1 and beta_rows[0]["domain_uuid"]==b and not beta_rows[0]["duplicate"]
 print("PASS inbound scope, duplicates, routing, field projection and outbound exclusion")
+follow_id="00000000-0000-0000-0000-000000000901"
+sql(f"""UPDATE v_extensions SET forward_all_enabled=true,forward_all_destination='200',
+    forward_no_answer_enabled=true,forward_no_answer_destination='201',
+    follow_me_uuid='{follow_id}',follow_me_enabled=true WHERE domain_uuid='{a}'""")
+sql(f"INSERT INTO v_follow_me VALUES ('{a}','{follow_id}',true,true,'never-return')")
+sql(f"""INSERT INTO v_follow_me_destinations VALUES
+    ('{a}','{follow_id}','00000000-0000-0000-0000-000000000911','202',10,20,2,'private'),
+    ('{a}','{follow_id}','00000000-0000-0000-0000-000000000912','203',0,15,1,'private')""")
+extension_id=sql(f"SELECT extension_uuid FROM v_extensions WHERE domain_uuid='{a}'").scalar_one()
+forward=req(f"/api/extensions/servers/1/{a}/{extension_id}/forwarding",200)
+assert forward["forwarding"]["all"]=={"enabled":True,"destination":"200"}
+assert forward["forwarding"]["no_answer"]=={"enabled":True,"destination":"201"}
+assert [d["follow_me_destination"] for d in forward["follow_me"]["destinations"]]==["203","202"]
+assert forward["follow_me"]["ignore_busy"] is True and not forward["follow_me"]["incomplete"]
+assert "never-return" not in str(forward) and "private" not in str(forward)
+req(f"/api/extensions/servers/1/{b}/{extension_id}/forwarding",404)
+print("PASS tenant-scoped forwarding and Follow Me discovery with secret projection")
 for route in [f"extensions/servers/1?domain={a}",f"gateways/servers/1?domain={a}",
               f"ring-groups/servers/1/{a}", f"ivrs/servers/1/{a}"]:
     result = req("/api/"+route,200)
