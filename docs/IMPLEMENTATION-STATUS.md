@@ -9,7 +9,7 @@ Latest pushed branch head: `6c9872ee81317f01e5adb095eff9b9a594948d22`
 (`docs: record IVR audit evidence limits`). Voicemail source milestone:
 `dfc1937b9faf02daf68bc86e22ad1021e119dd66`. GitHub Actions run
 `50047729960` for that milestone passed; run `50052212248` for the IVR
-outcome wording change is in progress.
+outcome wording change passed.
 
 The Codex Central candidate is an extracted source tree at
 `/home/codex/Documents/Codex/2026-12-13/i-want-us-to-proceed-with/build`;
