@@ -1,7 +1,8 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import type {Tenant} from "./TenantRouting";
 
 type Shift={id:number;day:number;start:string;end:string};
+type Destination={server_id:number;domain_uuid:string;destination_uuid:string;number:string|null;enabled:boolean|null};
 type HolidayPreset=""|"federal"|"ontario";
 type HolidaySuggestion={name:string;date:string};
 const weekdays=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
@@ -54,7 +55,25 @@ function validate(shifts:Shift[]){
   }
   return {ranges,errors};
 }
-export default function HoursDraft({tenant}:{tenant:Tenant}){
+export default function HoursDraft({tenant,onExpired}:{tenant:Tenant;onExpired:()=>void}){
+  const [destinations,destinationList]=useState<Destination[]>([]);
+  const [destinationsLoaded,setDestinationsLoaded]=useState(false);
+  const [destinationNotice,setDestinationNotice]=useState("");
+  const [selectedDestinations,setSelectedDestinations]=useState<string[]>([]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    async function load(){
+      try{
+        const response=await fetch(`/api/inbound-destinations/servers/${tenant.server_id}?domain=${encodeURIComponent(tenant.domain_uuid)}`,{signal:controller.signal,cache:"no-store"});
+        if(response.status===401){onExpired();throw Error("Session expired")}
+        if(!response.ok)throw Error("Inbound destinations are unavailable.");
+        const data=await response.json();
+        if(!Array.isArray(data.destinations)||data.destinations.some((row:Destination)=>row.server_id!==tenant.server_id||row.domain_uuid!==tenant.domain_uuid))throw Error("Inbound destination scope could not be verified.");
+        if(!controller.signal.aborted){destinationList(data.destinations);setDestinationsLoaded(true)}
+      }catch(error){if(!controller.signal.aborted){setDestinationNotice(error instanceof Error?error.message:"Inbound destinations are unavailable.");setDestinationsLoaded(true)}}
+    }
+    void load();return()=>controller.abort();
+  },[tenant.server_id,tenant.domain_uuid,onExpired]);
   const [zone,setZone]=useState("");
   const [shifts,setShifts]=useState<Shift[]>([]);
   const [closures,setClosures]=useState<string[]>([]);
@@ -86,7 +105,7 @@ export default function HoursDraft({tenant}:{tenant:Tenant}){
     if(!valid)return;
     const draft={schema:"rvm.hours.v1",state:"draft",server_id:tenant.server_id,domain_uuid:tenant.domain_uuid,
       timezone:zone.trim(),weekly:shifts.map(({day,start,end})=>({weekday:weekdays[day],start,end,overnight:end<start})),
-      closed_dates:closures,closing_boundary:"exclusive"};
+      closed_dates:closures,inbound_destinations:destinations.filter(d=>selectedDestinations.includes(d.destination_uuid)).map(d=>({destination_uuid:d.destination_uuid,number:d.number})),closing_boundary:"exclusive"};
     const link=document.createElement("a");
     link.href=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:"application/json"}));
     link.download="RVM-hours-draft.json";link.click();
@@ -125,6 +144,12 @@ export default function HoursDraft({tenant}:{tenant:Tenant}){
     <div className="hours-row"><label>Closed date<input type="date" value={date} onChange={e=>chooseDate(e.target.value)}/></label>
       <button disabled={!date||closures.includes(date)} onClick={()=>{setClosures([...closures,date].sort());chooseDate("")}}>Add closure</button></div>
     {closures.map(d=><p key={d}>{d} <button className="customer-back" onClick={()=>setClosures(closures.filter(x=>x!==d))}>Remove closure</button></p>)}
+    <h3>Draft route association</h3>
+    <p>Choose the inbound destinations this schedule draft is intended for. This is a planning reference; existing PBX schedule conditions are not inspected or changed.</p>
+    {destinationNotice&&<p role="alert">{destinationNotice}</p>}
+    {!destinationNotice&&!destinationsLoaded&&<p role="status">Loading this customer’s inbound destinations…</p>}
+    {destinations.map(d=><label className="hours-route-option" key={d.destination_uuid}><input type="checkbox" checked={selectedDestinations.includes(d.destination_uuid)} onChange={e=>setSelectedDestinations(current=>e.target.checked?[...current,d.destination_uuid]:current.filter(id=>id!==d.destination_uuid))}/>{d.number?.trim()||"Unnumbered destination"}{d.enabled===false?" · Disabled":""}</label>)}
+    {!destinationNotice&&destinationsLoaded&&!destinations.length&&<small>No inbound destinations were returned for this customer.</small>}
     <h3>Test the schedule</h3>
     <label>Tenant local date and time<input type="datetime-local" value={at} onChange={e=>simulate(e.target.value)}/></label>
     <p role="status">{!valid?"Set a time zone and valid shifts to preview.":!clock?"Choose a local time.":closures.includes(localDate)?"Closed for the day":open?"Within business hours":"Outside business hours"}</p>
