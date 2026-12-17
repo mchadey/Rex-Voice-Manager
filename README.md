@@ -21,7 +21,8 @@ The tested isolated candidate includes the PBX registry and discovery UI,
 inbound routing inspection, MFA enrollment and staff review, a tenant-opt-in
 call-leg archive, and a tenant call-summary API. The API migrations reach 0007.
 The summary correlates linked CDR legs and separates answered extensions,
-IVR exits, unattended routes and unknown outcomes. Synthetic database and
+IVR answered without a staff answer, unattended routes and unknown outcomes.
+CDR data alone cannot establish that a caller was stuck in the IVR. Synthetic database and
 browser checks pass. The candidate backend is not deployed on CT125.
 
 The private staging UI is available at http://10.0.0.78:6050/ on the trusted
