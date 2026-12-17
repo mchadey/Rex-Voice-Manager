@@ -52,6 +52,7 @@ await p.route("**/*", async r=>{
  const data=await mock.fetch(url.pathname+url.search)
  const json=await data.json()
  if(json.destinations?.length)json.destinations[0].duplicate=true
+ if(json.groups?.length)json.groups[0].member_count=0
  if(json.menus){
    json.menus[0].options[1].route.target="service"
    json.menus[0].options[2].route.target="demo00"
@@ -166,6 +167,19 @@ assert.equal(await p.getByText("1",{exact:true}).count()>0,true)
 console.log("PASS tenant-scoped voicemail mailbox metadata preview")
 await p.getByRole("button",{name:"Routing audit",exact:true}).click()
 await p.getByText("Duplicate number in this tenant").waitFor()
+await p.getByRole("row").filter({hasText:"Duplicate number in this tenant"}).getByRole("button",{name:"Open Inbound Destinations"}).click()
+await p.getByText("2025550100").waitFor()
+assert.equal(await p.getByRole("searchbox").inputValue(),"2025550100")
+assert.equal(await p.getByText("2025550101").count(),0)
+await p.getByRole("button",{name:"Routing audit",exact:true}).click()
+await p.getByRole("row").filter({hasText:"Enabled group has no members"}).getByRole("button",{name:"Open Ring Groups"}).click()
+await p.getByRole("row").filter({hasText:"Service team"}).waitFor()
+assert.equal(await p.getByLabel("Search").inputValue(),"Service team")
+await p.getByRole("button",{name:"Routing audit",exact:true}).click()
+await p.getByRole("row").filter({hasText:"Review cross-domain route"}).getByRole("button",{name:"Open IVRs"}).click()
+await p.getByRole("row").filter({hasText:"Maple welcome"}).waitFor()
+assert.equal(await p.getByLabel("Search").inputValue(),"Maple welcome")
+console.log("PASS routing audit shortcuts open tenant-scoped inbound, ring group and IVR searches")
 await p.getByRole("button",{name:"Business hours",exact:true}).click()
 await p.getByLabel("Tenant time zone").fill("America/Toronto")
 await p.getByText("Add shift",{exact:true}).click()
