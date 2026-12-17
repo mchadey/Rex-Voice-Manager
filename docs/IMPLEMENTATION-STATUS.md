@@ -250,3 +250,30 @@ Verification passed: `npm run build` for the isolated frontend and prepared
 `bash verify-build.sh`. Coverage includes synthetic tenant scope, ordering,
 secret projection, operator denial, role grant/rollback, 501 call legs, and
 isolated dump/restore. Nothing was deployed; no PBX grants or data were changed.
+
+
+## Voicemail mailbox metadata milestone · 2026-12-17
+
+Added an administrator-only tenant-scoped API at
+`/api/voicemails/servers/{sid}/{domain}` and a tenant Voicemail tab. The
+view lists mailbox ID, description, enabled state and greeting ID only. It does
+not request PINs, message records, audio, transcripts or greeting payloads.
+The reader grant script requests only the metadata columns and is staged; it
+has not been applied to VM123. No mailbox rows were read from the live PBX.
+
+Verification on Codex Central passed: `bash verify-build.sh`, the isolated
+frontend build, the prepared 6050 bundle build and `node testing/6050.cjs`.
+Synthetic tests cover tenant isolation, secret exclusion, access denial and
+voicemail tab presentation. The feature is pushed on
+`feature/rvm-consolidation-20261215` at `dfc1937b9faf02daf68bc86e22ad1021e119dd66`.
+GitHub Actions Foundation regression run `50047729960` was still in progress
+at checkpoint time. No deployment occurred.
+
+Current next gate: review the workflow result, then continue isolated
+PBX Manager/VoIP Audit integration. CT125's owner-confirmed Proxmox backup
+archive is `vzdump-lxc-125-2026_12_17-04_27_17.tar.zst` on
+`Proxmox_Nas` (1.89 GiB); isolated restore is still unverified. CT125 still
+has no HTTPS listener or trusted private certificate, so keep the current
+6050 preview on synthetic/test data and do not deploy the backend or enable
+call collection. The owner supplied evidence of archive presence; the
+read-only Proxmox API token cannot enumerate backup content.
