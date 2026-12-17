@@ -301,3 +301,30 @@ The label change is on `feature/rvm-consolidation-20261215`; the documentation
 checkpoint update will record the final branch head. Next isolated task:
 inspect allowed PBX catalog metadata for a reliable IVR interaction/event
 source before claiming a “stuck in IVR” metric. Keep CT125 unchanged.
+
+
+## Test PBX IVR event-source metadata review · 2026-12-17
+
+Used the configured RVM test-PBX connector to inspect only PostgreSQL
+catalog metadata on VM123 (10.0.0.9), with TLS peer verification and a
+read-only transaction. No CDR, IVR interaction, customer, mailbox, or other
+application rows were selected. Among public relations matching IVR/menu/event/
+call/CDR names, the catalog exposed only `v_ivr_menu_options`,
+`v_ivr_menus`, and `v_xml_cdr`. IVR options contain configured digits and
+actions, not caller selections. The schema exposes call timestamps and leg
+link identifiers, but no IVR session, keypress, timeout event, or dwell-time
+relation/columns in the public schema.
+
+Conclusion: the current test-PBX CDR source cannot support a verified
+“stuck in IVR” metric. The UI retains the precise “IVR answered · no staff
+answer” bucket and its limitation. No PBX logging/configuration was changed,
+no reader grant was added, and no call collection was enabled. The latest
+call-summary wording code is on the feature branch; local builds and 6050
+browser checks passed, and GitHub regression run `50052212248` passed. The
+current documentation checkpoint run `50052464229` also passed.
+
+Next task: identify an approved test-only FreeSWITCH event capture source and
+correlation design, then request the minimum test-PBX configuration permission
+if required. In parallel, continue read-only PBX inventory integration. CT125
+remains unchanged; its recovery restore and trusted HTTPS gate still block any
+backend deployment.
