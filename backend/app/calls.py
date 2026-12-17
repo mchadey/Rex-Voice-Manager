@@ -103,10 +103,13 @@ def route_directory(src,domain):
         WHERE domain_uuid=%s AND ivr_menu_enabled=true LIMIT 10001""",(domain,)).fetchall()
     staff=src.execute("""SELECT extension AS number FROM public.v_extensions
         WHERE domain_uuid=%s AND enabled=true LIMIT 10001""",(domain,)).fetchall()
-    if len(ivrs)>10000 or len(staff)>10000:
+    ring_groups=src.execute("""SELECT ring_group_extension AS number
+        FROM public.v_ring_groups WHERE domain_uuid=%s AND ring_group_enabled=true
+        LIMIT 10001""",(domain,)).fetchall()
+    if len(ivrs)>10000 or len(staff)>10000 or len(ring_groups)>10000:
         raise ValueError("Route directory too large")
     categories={}
-    for category,records in (("ivr",ivrs),("staff",staff)):
+    for category,records in (("ivr",ivrs),("staff",staff+ring_groups)):
         for record in records:
             number=str(record["number"] or "").strip()
             if number:
