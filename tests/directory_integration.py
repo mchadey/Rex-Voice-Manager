@@ -8,6 +8,7 @@ assert req(root,200)==[{"server_id":1,"domain_uuid":a}]
 req(root+"/1/"+b,404)
 req(root+"/2/"+a,404)
 req("/api/extensions/servers/1?domain="+a,403)
+req(f"/api/extensions/servers/1/{a}/{extension_id}/forwarding",403)
 data = req(root+"/1/"+a,200)
 assert data == {"domain":"alpha.invalid","truncated":False,
                 "entries":[{"extension":"101","first":None,"last":None}]}
