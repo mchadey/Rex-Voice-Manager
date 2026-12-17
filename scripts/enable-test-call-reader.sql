@@ -39,6 +39,18 @@ GRANT SELECT (domain_uuid,ivr_menu_extension,ivr_menu_enabled)
   ON public.v_ivr_menus TO rvm_call_reader;
 GRANT SELECT (domain_uuid,ring_group_extension,ring_group_enabled)
   ON public.v_ring_groups TO rvm_call_reader;
+GRANT SELECT (extension_uuid,domain_uuid,extension,enabled,
+              forward_all_enabled,forward_all_destination,
+              forward_busy_enabled,forward_busy_destination,
+              forward_no_answer_enabled,forward_no_answer_destination,
+              forward_user_not_registered_enabled,forward_user_not_registered_destination,
+              follow_me_uuid,follow_me_enabled)
+  ON public.v_extensions TO rvm_call_reader;
+GRANT SELECT (domain_uuid,follow_me_uuid,follow_me_enabled,follow_me_ignore_busy)
+  ON public.v_follow_me TO rvm_call_reader;
+GRANT SELECT (domain_uuid,follow_me_uuid,follow_me_destination_uuid,
+              follow_me_destination,follow_me_delay,follow_me_timeout,follow_me_order)
+  ON public.v_follow_me_destinations TO rvm_call_reader;
 GRANT rvm_call_reader TO rvm_reader;
 COMMIT;
-SELECT 'CDR columns granted to rvm_reader on test PBX' AS result;
+SELECT 'RVM read-only call and routing columns granted on test PBX' AS result;
