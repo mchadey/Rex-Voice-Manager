@@ -7,7 +7,7 @@ const time=(t:string)=>new Date(t).toLocaleString();
 export default function CallHistory({tenant,onExpired}:{tenant:Tenant;onExpired:()=>void}){
   const [report,set]=useState<Report|null>(null);
   const [message,notify]=useState("");
-  const [days,range]=useState(7);
+  const [days,range]=useState(0);
   const [missed,onlyMissed]=useState(false);
   const [offset,page]=useState(0);
   const [revision,refresh]=useState(0);
@@ -36,7 +36,9 @@ export default function CallHistory({tenant,onExpired}:{tenant:Tenant;onExpired:
       <button onClick={()=>{page(0);refresh(revision+1)}}>Reload history</button></div>
     <div className="customer-filters">
       <label>Report period<select value={days} onChange={e=>{range(Number(e.target.value));page(0)}}>
-        <option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option></select></label>
+        <option value="0">All archived history</option>
+        <option value="1">24 hours</option><option value="7">7 days</option><option value="30">30 days</option>
+        <option value="90">90 days</option><option value="365">1 year</option><option value="730">2 years</option></select></label>
       <label>Show records<select value={missed?"missed":"all"} onChange={e=>{onlyMissed(e.target.value==="missed");page(0)}}>
         <option value="all">All call legs</option><option value="missed">Missed only</option></select></label>
     </div>
