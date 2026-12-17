@@ -179,14 +179,15 @@ before any CT125 deployment. The tested 6050 bundle remains local until a
 separately authorized release window.
 
 
-## Owner-reported CT125 backup · 2026-12-17
+## CT125 backup archive confirmed by owner · 2026-12-17
 
-The owner reports a completed CT125 backup and shared a Proxmox mobile
-configuration view showing CT125's root disk on `Proxmox_Nas`. The image does
-not show a backup archive name, timestamp, completion result, or a restore.
-Read-only Proxmox API checks identify CT125 as LXC 125 on pve1 but do not list
-a CT125 backup archive in `local` or `Proxmox_Nas` across the nodes. The
-backup is therefore not independently verified yet; a separate isolated
-restore remains required before data-changing deployment. Current CT125
-listeners are still SSH and HTTP 6050 only; no HTTPS listener was found. No
-application, database, PBX, or guest configuration was changed.
+The owner supplied a Proxmox screenshot of the Recent backups list showing
+`vzdump-lxc-125-2026_12_17-04_27_17.tar.zst` on `Proxmox_Nas`, size 1.89 GiB.
+This confirms the archive is present in the Proxmox UI. The configured
+read-only Proxmox API token lists only ISO/template content on pve1's storages,
+so API enumeration cannot independently inspect backup content with its current
+permissions. No restore drill has been verified. Before a data-changing
+backend deployment, restore the archive to an isolated, unused guest ID and
+validate it without attaching production traffic. CT125 still has only SSH and
+HTTP 6050 listeners; no HTTPS listener was found. No application, database,
+PBX, or guest configuration was changed.
