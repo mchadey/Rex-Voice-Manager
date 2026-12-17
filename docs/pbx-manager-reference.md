@@ -50,3 +50,13 @@ not claim that the caller was stuck: CDR data contains no IVR key presses or
 reliable menu dwell time. A stuck-in-IVR metric needs a validated event or
 session source and tenant-safe correlation before implementation. Preserve the
 existing API field during this UI-only wording correction.
+
+
+## Test PBX IVR event-source check · 2026-12-17
+
+A TLS-verified read-only catalog inspection of test PBX VM123 found native
+IVR menu/options configuration and CDR leg metadata, but no public IVR session
+or caller-input event relation. Configured menu digits are not evidence of the
+caller’s selection. Do not classify a call as stuck in a menu from CDRs alone;
+a separate, test-only event source and validated call/tenant correlation are
+required. No PBX configuration was changed.
