@@ -88,3 +88,6 @@ business-hours draft. The jurisdiction is explicit, the dates are reviewable,
 and substitute days are not inferred. No native schedule writes or PBX changes
 were introduced. References: [Ontario public holidays](https://www.ontario.ca/document/your-guide-employment-standards-act-0/public-holidays)
 and [federal general holidays](https://www.canada.ca/en/services/jobs/workplace/federal-labour-standards/vacations-holidays.html).
+
+
+RVM adapts the 2E.5/6 schedule relationship as an explicit draft association: the operator may select inbound destinations for the schedule export. This does not assert a current PBX association and does not inspect or change native time conditions. Preserve this boundary until a separately reviewed read-only native schedule adapter exists.
