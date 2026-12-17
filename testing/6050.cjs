@@ -29,6 +29,7 @@ await p.route("**/*", async r=>{
    return r.fulfill({json:{since:"2026-12-07T00:00:00Z",through:"2026-12-14T00:00:00Z",timezone:"America/Toronto",incoming:4,staff_answered:1,ivr_exit:1,unattended:1,unknown:1,heatmap}})
  }
  if(!url.pathname.startsWith("/api/"))return r.fulfill({status:404})
+ if(url.pathname==="/api/voicemails/servers/1/demo0")return r.fulfill({json:{server_id:1,domain_uuid:"demo0",truncated:false,voicemails:[{voicemail_uuid:"vm-1",domain_uuid:"demo0",voicemail_id:"500",voicemail_description:"Reception mailbox",voicemail_enabled:true,greeting_id:1}]}})
  if(url.pathname.startsWith("/api/extensions/servers/1/demo0/")&&url.pathname.endsWith("/forwarding"))return r.fulfill({json:{extension:"101",forwarding:{all:{enabled:true,destination:"200"},busy:{enabled:false,destination:null},no_answer:{enabled:true,destination:"201"},not_registered:{enabled:false,destination:null}},follow_me:{enabled:true,profile_enabled:true,ignore_busy:true,incomplete:false,truncated:false,destinations:[{follow_me_destination:"202",follow_me_delay:0,follow_me_timeout:15,follow_me_order:1}]}}})
  if(url.pathname.startsWith("/api/inbound-destinations/")){
    inboundQueries.push(url.searchParams.get("domain"))
@@ -137,6 +138,11 @@ await p.getByRole("row").filter({hasText:"maple.example"}).getByText("View").cli
 await p.locator("main").getByText("Inbound Destinations",{exact:true}).click()
 await p.getByText("2025550100").waitFor()
 assert.equal(await p.getByText("2025550101").count(),0)
+await p.getByRole("button",{name:"Voicemail",exact:true}).click()
+await p.getByText("Reception mailbox").waitFor()
+assert.equal(await p.getByText("500",{exact:true}).count(),1)
+assert.equal(await p.getByText("1",{exact:true}).count()>0,true)
+console.log("PASS tenant-scoped voicemail mailbox metadata preview")
 await p.getByRole("button",{name:"Routing audit",exact:true}).click()
 await p.getByText("Duplicate number in this tenant").waitFor()
 await p.getByRole("button",{name:"Business hours",exact:true}).click()
