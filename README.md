@@ -31,7 +31,7 @@ does not yet serve call metrics. CT125 currently runs the 0003 backend and its
 web publisher can update only the page. The test PBX at 10.0.0.9 has the
 dedicated read-only call-reader grant. Call collection remains disabled.
 Extension details now include read-only call-forwarding and Follow Me inspection. The isolated UI has synthetic browser coverage. It selects only the verified routing fields; mailbox secrets and message/greeting payloads are not returned.
-The tenant Voicemail tab now lists mailbox ID, description, enabled state and greeting ID in the isolated candidate. PINs, messages, audio, transcripts and greeting payloads are excluded. This metadata view is not deployed; its narrow reader grant remains staged.
+The tenant Voicemail tab now lists mailbox ID, description, enabled state and greeting ID in the isolated candidate. PINs, messages, audio, transcripts and greeting payloads are excluded. Customer discovery also shows PBX-scoped business hierarchy breadcrumbs from the domain parent links. These additions are not deployed; the voicemail reader grant remains staged.
 
 The Call summary page also includes the isolated tenant-enrollment workflow,
 which requires administrator MFA and starts collection paused. The live 0003
