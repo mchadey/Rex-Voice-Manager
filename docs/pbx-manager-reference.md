@@ -40,3 +40,13 @@ Follow Me destination metadata. Passwords, dial strings, prompts, voicemail
 content and greeting payloads are excluded. The least-privilege test reader
 SQL is staged but has not been applied. Synthetic integration and browser
 coverage passed.
+
+
+## 2E.6C VoIP Audit outcome evidence · 2026-12-17
+
+The tenant call-summary UI uses the term “IVR answered · no staff answer” for
+an answered IVR leg without an answered staff leg in the archived CDRs. It does
+not claim that the caller was stuck: CDR data contains no IVR key presses or
+reliable menu dwell time. A stuck-in-IVR metric needs a validated event or
+session source and tenant-safe correlation before implementation. Preserve the
+existing API field during this UI-only wording correction.
