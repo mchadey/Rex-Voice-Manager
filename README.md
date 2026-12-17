@@ -29,6 +29,8 @@ LAN or approved VPN. It displays the Call summary tab, but the live backend
 does not yet serve call metrics. CT125 currently runs the 0003 backend and its
 web publisher can update only the page. The test PBX at 10.0.0.9 has the
 dedicated read-only call-reader grant. Call collection remains disabled.
+Extension details now include read-only call-forwarding and Follow Me inspection. The isolated UI has synthetic browser coverage. It selects only the verified routing fields; mailbox secrets and message/greeting payloads are not returned.
+
 The Call summary page also includes the isolated tenant-enrollment workflow,
 which requires administrator MFA and starts collection paused. The live 0003
 backend does not expose the enrollment API, so this control reports as
