@@ -71,3 +71,11 @@ approved, event-only scope and protected transport. A PBX-local subscriber
 forwarding minimized event fields over verified TLS is preferred to exposing
 ESL on the LAN. No “stuck in IVR” count until event/tenant/CDR correlation is
 validated.
+
+
+## 2E.7 customer hierarchy review · 2026-12-17
+
+Adapted the native `domain_parent_uuid` relation as read-only, PBX-scoped
+business breadcrumbs in the customer workspace. Parent names participate in
+search. Missing parents, cycles and excessive depth are bounded and visible.
+Synthetic browser regression coverage passed; no live tenant data was queried.
