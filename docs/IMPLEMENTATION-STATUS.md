@@ -388,3 +388,8 @@ closure override and existing overnight/overlap behavior. Source change:
 Continue with routing navigation and schedule relationship review; IVR event
 capture remains deferred. CT125 backup restore and trusted HTTPS/backend
 publisher remain deployment blockers.
+
+
+## 2E.7 routing-audit navigation · 2026-12-17
+
+Added read-only actions on customer routing-audit findings to open tenant-scoped Inbound Destinations, Ring Groups, or IVRs with the reported number or item name prefilled in search. PBX server and customer domain remain scoped. Both frontend TypeScript/Vite builds and the 6050 synthetic browser suite passed, including the three navigation paths and 320–1440 px responsive layouts. No live PBX or CT125 action was performed; this milestone was not deployed. Next: continue the isolated workspace and schedule relationship review. Live IVR access troubleshooting remains deferred at the owner’s request.
