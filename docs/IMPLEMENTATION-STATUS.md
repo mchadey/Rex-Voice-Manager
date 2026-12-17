@@ -144,3 +144,17 @@ separate Proxmox backup permissions or provide a trusted certificate. Keep the
 live backend at migration 0003; do not deploy the staged 0007 API package or
 enable call collection until a Proxmox admin backup/isolated restore and a
 trusted `10.0.0.78` certificate are verified.
+
+## PBX adapter security regression coverage · 2026-12-17
+
+Added focused tests for the PostgreSQL PBX adapter. They assert exact host
+allowlisting, `sslmode=verify-full`, the supplied CA certificate, read-only
+transaction settings, repeatable-read isolation, and rejection of plaintext,
+non-read-only, and TLS-verification-failure sessions without insecure retry.
+Integrated these tests into `verify-build.sh`.
+
+Verification passed: `bash verify-build.sh`, including all four adapter tests,
+the tenant call-source lifecycle and authorization suite, 501 synthetic CDR
+legs, column-grant rollback, and isolated database dump/restore. No real PBX
+CDR rows were queried. No CT125 deployment, migration, or collection change
+occurred. Live backup/restore and trusted HTTPS gates remain open.

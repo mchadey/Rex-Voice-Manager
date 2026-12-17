@@ -22,6 +22,7 @@ echo "staff_suite = base64.b64decode('$(base64 -w0 "$source_dir/tests/staff_acce
 echo "directory_suite = base64.b64decode('$(base64 -w0 "$source_dir/tests/directory_integration.py")')"
 echo "mfa_suite = base64.b64decode('$(base64 -w0 "$source_dir/tests/mfa_integration.py")')"
 echo "security = base64.b64decode('$(base64 -w0 "$source_dir/tests/security_integration.py")')"
+echo "adapter_suite = base64.b64decode('$(base64 -w0 "$source_dir/tests/test_postgres_adapter.py")')"
 cat <<'PY'
 import runpy, threading, time, uvicorn
 from sqlalchemy import create_engine, text
@@ -52,6 +53,9 @@ req("/api/users/reviews",401)
 req("/api/pbx/servers", 401)
 req("/api/security-logs/1",401)
 req("/api/inbound-destinations/servers/1",401)
+adapter_tests = {"__name__":"test_postgres_adapter"}
+exec(compile(adapter_suite, "test_postgres_adapter.py", "exec"), adapter_tests)
+adapter_tests["run"]()
 def sql(statement):
     with db.engine.begin() as conn:
         return conn.execute(text(statement))
