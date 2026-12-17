@@ -1,4 +1,5 @@
 """RVM call-leg archive. No caller identifiers, audio paths or public import endpoint."""
+import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
@@ -13,10 +14,16 @@ from .db import engine
 from .pbx_registry import get_row
 from .postgres_adapter import connection
 from .users import reviewer
+from .pbx import admin
 from .call_summary import correlate, summarize
 from .auth import guard
 
 router=APIRouter(prefix="/api/calls")
+
+def call_reviewer(user=Depends(admin)):
+    if os.getenv("RVM_REQUIRE_MFA_FOR_CALLS", "0").lower() in {"1", "true", "yes"} and not user["mfa_enabled"]:
+        raise HTTPException(403, "Administrator access with MFA is required.")
+    return user
 SOURCE="""SELECT s.* FROM rex_call_sources s JOIN rex_pbx_servers p ON p.id=s.server_id
  WHERE s.server_id=:sid AND s.domain_uuid=:domain AND p.enabled AND s.enabled
  AND p.revision=s.revision"""
@@ -36,14 +43,16 @@ CDR_TYPES={
 }
 UPSERT=text("""INSERT INTO rex_call_legs
  (server_id,domain_uuid,leg_id,started,changed,direction,answered,missed,duration,
-  bridge_uuid,originating_leg_uuid,route)
+  bridge_uuid,originating_leg_uuid,route,caller_number,destination_number,dialed_number,billsec,ended,hangup_cause,recording_referenced)
  VALUES(:sid,:domain,:leg,:started,:changed,:direction,:answered,:missed,:duration,
-  :bridge_uuid,:originating_leg_uuid,:route)
+  :bridge_uuid,:originating_leg_uuid,:route,:caller_number,:destination_number,:dialed_number,:billsec,:ended,:hangup_cause,:recording_referenced)
  ON CONFLICT(server_id,domain_uuid,leg_id) DO UPDATE SET
  started=excluded.started,changed=excluded.changed,direction=excluded.direction,
  answered=excluded.answered,missed=excluded.missed,duration=excluded.duration,
  bridge_uuid=excluded.bridge_uuid,originating_leg_uuid=excluded.originating_leg_uuid,
- route=excluded.route
+ route=excluded.route,caller_number=excluded.caller_number,destination_number=excluded.destination_number,
+ dialed_number=excluded.dialed_number,billsec=excluded.billsec,ended=excluded.ended,
+ hangup_cause=excluded.hangup_cause,recording_referenced=excluded.recording_referenced
  WHERE excluded.changed>=rex_call_legs.changed""")
 
 class Enrollment(BaseModel):
@@ -53,6 +62,7 @@ class Enrollment(BaseModel):
 class SourceState(BaseModel):
     enabled:bool
     timezone:str=Field(min_length=1,max_length=64)
+    start_at:datetime|None=None
 
 def checked_zone(name):
     try:
@@ -138,6 +148,9 @@ def collect_batch(sid:int,domain:UUID):
             routes=route_directory(src,domain)
             rows=src.execute(f"""SELECT xml_cdr_uuid,domain_uuid,start_stamp,direction,
                 answer_stamp IS NOT NULL AS answered, missed_call, duration,
+                caller_id_number AS caller_number,caller_destination AS dialed_number,
+                billsec,end_stamp AS ended,hangup_cause,
+                NULLIF(trim(record_name),'') IS NOT NULL AS recording_referenced,
                 bridge_uuid,originating_leg_uuid,destination_number,{CHANGE} AS changed
               FROM public.v_xml_cdr WHERE domain_uuid=%s AND start_stamp>=%s AND
               {CHANGE} BETWEEN %s AND %s AND (%s::timestamptz IS NULL OR
@@ -157,6 +170,8 @@ def collect_batch(sid:int,domain:UUID):
             data.append(dict(key,leg=row["xml_cdr_uuid"],started=row["start_stamp"],
                         changed=row["changed"],direction=direction,answered=row["answered"],
                         missed=row["missed_call"],duration=safe_duration(row["duration"]),
+                        **{name:row[name] for name in ("caller_number","destination_number","dialed_number",
+                           "billsec","ended","hangup_cause","recording_referenced")},
                         bridge_uuid=optional_uuid(row["bridge_uuid"]),
                         originating_leg_uuid=optional_uuid(row["originating_leg_uuid"]),
                         route=routes.get(str(row["destination_number"] or "").strip(),"unknown")))
@@ -172,7 +187,7 @@ def collect_batch(sid:int,domain:UUID):
         return len(data)
 
 @router.get("/sources")
-def sources(user=Depends(reviewer)):
+def sources(user=Depends(call_reviewer)):
     with engine.begin() as db:
         rows=db.execute(text("""SELECT s.server_id,s.domain_uuid,s.revision,s.enabled,
             s.start_at,s.timezone,s.last_success,(s.window_end IS NOT NULL) AS collecting,
@@ -183,7 +198,7 @@ def sources(user=Depends(reviewer)):
         return [dict(r) for r in rows]
 
 @router.post("/{sid}/{domain}/source",status_code=201,dependencies=[Depends(guard)])
-def enroll(sid:int,domain:UUID,data:Enrollment,user=Depends(reviewer)):
+def enroll(sid:int,domain:UUID,data:Enrollment,user=Depends(call_reviewer)):
     if data.start_at.tzinfo is None or data.start_at.utcoffset() is None:
         raise HTTPException(422,"Collection start must include a timezone")
     start=data.start_at.astimezone(timezone.utc)
@@ -203,8 +218,10 @@ def enroll(sid:int,domain:UUID,data:Enrollment,user=Depends(reviewer)):
     return {"status":"enrolled","enabled":False,"timezone":data.timezone,"start_at":start}
 
 @router.put("/{sid}/{domain}/source",dependencies=[Depends(guard)])
-def source_state(sid:int,domain:UUID,data:SourceState,user=Depends(reviewer)):
+def source_state(sid:int,domain:UUID,data:SourceState,user=Depends(call_reviewer)):
     checked_zone(data.timezone)
+    if data.start_at is not None and (data.start_at.tzinfo is None or data.start_at>datetime.now(timezone.utc)):
+        raise HTTPException(422,"Collection start must include a timezone and cannot be in the future")
     if data.enabled:
         server=verify_source(sid,domain)
     else:
@@ -217,23 +234,26 @@ def source_state(sid:int,domain:UUID,data:SourceState,user=Depends(reviewer)):
         if not source:
             raise HTTPException(404,"Enroll the call source first")
         changed_revision=data.enabled and server["revision"]!=source["revision"]
+        rewind=data.start_at is not None
         db.execute(text("""UPDATE rex_call_sources SET enabled=:enabled,timezone=:zone,
+            start_at=CASE WHEN :rewind THEN :start ELSE start_at END,
+            summary_start_at=CASE WHEN :rewind THEN :start ELSE summary_start_at END,
             revision=:revision,cursor_at=CASE WHEN :changed THEN NULL ELSE cursor_at END,
             cursor_id=CASE WHEN :changed THEN NULL ELSE cursor_id END,
-            window_end=CASE WHEN :changed THEN NULL ELSE window_end END,
-            last_success=CASE WHEN :changed THEN NULL ELSE last_success END
+            window_end=CASE WHEN :changed OR :rewind THEN NULL ELSE window_end END,
+            last_success=CASE WHEN :changed OR :rewind THEN NULL ELSE last_success END
             WHERE server_id=:sid AND domain_uuid=:domain"""),
             {"sid":sid,"domain":domain,"enabled":data.enabled,"zone":data.timezone,
              "revision":server["revision"] if data.enabled else source["revision"],
-             "changed":changed_revision})
+             "changed":changed_revision,"rewind":rewind,"start":data.start_at.astimezone(timezone.utc) if rewind else None})
         audit(db,f"call_source_{'enabled' if data.enabled else 'disabled'}:{sid}:{domain}",user["username"])
     return {"status":"enabled" if data.enabled else "disabled","enabled":data.enabled,
             "timezone":data.timezone}
 
 @router.get("/{sid}/{domain}/summary")
-def summary(sid:int,domain:UUID,days:int=Query(7),user=Depends(reviewer)):
-    if days not in (1,7,30):
-        raise HTTPException(422,"Choose 1, 7 or 30 days")
+def summary(sid:int,domain:UUID,days:int=Query(7),user=Depends(call_reviewer)):
+    if days not in (1,7,30,90,365,730):
+        raise HTTPException(422,"Choose 1, 7, 30, 90, 365 or 730 days")
     key={"sid":sid,"domain":domain}
     with engine.begin() as db:
         source=db.execute(text(SOURCE+" FOR SHARE OF s,p"),key).mappings().first()
@@ -258,9 +278,9 @@ def summary(sid:int,domain:UUID,days:int=Query(7),user=Depends(reviewer)):
 
 @router.get("/{sid}/{domain}")
 def history(sid:int,domain:UUID,days:int=Query(7),missed_only:bool=False,
-            offset:int=Query(0,ge=0,le=1000000),user=Depends(reviewer)):
-    if days not in (1,7,30):
-        raise HTTPException(422,"Choose 1, 7 or 30 days")
+            offset:int=Query(0,ge=0,le=1000000),user=Depends(call_reviewer)):
+    if days not in (0,1,7,30,90,365,730):
+        raise HTTPException(422,"Choose all archived history or a supported report period")
     key={"sid":sid,"domain":domain}
     with engine.begin() as db:
         source=db.execute(text(SOURCE+" FOR SHARE OF s,p"),key).mappings().first()
@@ -272,7 +292,8 @@ def history(sid:int,domain:UUID,days:int=Query(7),missed_only:bool=False,
             return {"through":None,"entries":[],"more":False}
         scope=""" FROM rex_call_legs WHERE server_id=:sid AND domain_uuid=:domain
                   AND started BETWEEN :start AND :end"""
-        params=dict(key,start=max(source["start_at"],end-timedelta(days=days)),end=end,offset=offset)
+        start = max(source["start_at"], end-timedelta(days=days)) if days else source["start_at"]
+        params=dict(key,start=start,end=end,offset=offset)
         totals=db.execute(text("""SELECT count(*) AS legs,count(*) FILTER(WHERE answered) AS answered,
                  count(*) FILTER(WHERE missed IS TRUE) AS missed,
                  count(*) FILTER(WHERE missed IS NULL) AS unclassified"""+scope),params).mappings().one()
