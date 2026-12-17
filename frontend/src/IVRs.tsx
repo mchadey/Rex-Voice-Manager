@@ -6,8 +6,8 @@ type Option={ivr_menu_option_uuid:string;ivr_menu_option_digits:string;ivr_menu_
 type Menu={ivr_menu_uuid:string;ivr_menu_name:string;ivr_menu_extension:string;ivr_menu_enabled:boolean|null;ivr_menu_description:string|null;options:Option[];exit_route:Route;return_path:boolean;[key:string]:unknown};
 const status=(v:unknown)=>v===true?"Enabled":v===false?"Disabled":"Unknown";
 const val=(v:unknown)=>v==null||v===""?"Not set":String(v);
-export default function IVRs({server,domain,onExpired,standalone=false}:{standalone?:boolean;server:number;domain:string;onExpired:()=>void}){
- const [rows,setRows]=useState<Menu[]>([]),[selected,setSelected]=useState(""),[busy,setBusy]=useState(true),[error,setError]=useState(""),[search,setSearch]=useState(""),[filter,setFilter]=useState("all");
+export default function IVRs({server,domain,onExpired,standalone=false,initialSearch=""}:{standalone?:boolean;server:number;domain:string;onExpired:()=>void;initialSearch?:string}){
+ const [rows,setRows]=useState<Menu[]>([]),[selected,setSelected]=useState(""),[busy,setBusy]=useState(true),[error,setError]=useState(""),[search,setSearch]=useState(initialSearch),[filter,setFilter]=useState("all");
  const [reviewOnly,review]=useState(false);
  const gen=useRef(0);
  async function refresh(){const g=++gen.current;setBusy(true);setError("");setRows([]);setSelected("");try{const r=await fetch("/api/ivrs/servers/"+server+"/"+encodeURIComponent(domain));if(r.status===401){onExpired();throw Error("Session expired")}if(!r.ok)throw Error("IVR discovery unavailable; check reader permissions and connection.");const d=await r.json();if(g===gen.current)setRows(d.menus)}catch(e){if(g===gen.current)setError(String(e))}finally{if(g===gen.current)setBusy(false)}}
