@@ -23,6 +23,8 @@ from .gateways import router as gateways_router
 app.include_router(gateways_router)
 from .inbound_destinations import router as inbound_destinations_router
 app.include_router(inbound_destinations_router)
+from .voicemails import router as voicemails_router
+app.include_router(voicemails_router)
 
 @app.middleware("http")
 async def no_cache(request: Request, call_next):
