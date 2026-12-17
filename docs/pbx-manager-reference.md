@@ -79,3 +79,12 @@ Adapted the native `domain_parent_uuid` relation as read-only, PBX-scoped
 business breadcrumbs in the customer workspace. Parent names participate in
 search. Missing parents, cycles and excessive depth are bounded and visible.
 Synthetic browser regression coverage passed; no live tenant data was queried.
+
+
+## 2E.5/6 schedule holiday draft presets · 2026-12-17
+
+Added optional Ontario and federal holiday date suggestions to the local
+business-hours draft. The jurisdiction is explicit, the dates are reviewable,
+and substitute days are not inferred. No native schedule writes or PBX changes
+were introduced. References: [Ontario public holidays](https://www.ontario.ca/document/your-guide-employment-standards-act-0/public-holidays)
+and [federal general holidays](https://www.canada.ca/en/services/jobs/workplace/federal-labour-standards/vacations-holidays.html).
