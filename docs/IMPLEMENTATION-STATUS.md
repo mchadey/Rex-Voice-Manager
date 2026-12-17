@@ -398,3 +398,8 @@ Added read-only actions on customer routing-audit findings to open tenant-scoped
 ## 2E.5/6 business-hours draft route references · 2026-12-17
 
 The hours draft can include selected inbound destination UUIDs and numbers as planning references. Destination discovery is limited to the exact selected PBX server and tenant; a mismatched response is rejected. The interface states that it does not inspect existing schedule conditions or change routing. Both TypeScript/Vite builds, prepared bundle generation, and the 6050 browser suite passed, including tenant-scope rejection and export validation. No live PBX or CT125 operation was performed. Continue the isolated implementation; IVR connectivity troubleshooting remains deferred at the owner’s request.
+
+
+### Checkpoint synchronization · 2026-12-17
+
+The business-hours draft route-reference source updates were pushed across commits `e8f58da215aa93bcb98e6b9e3f269212acff2cb1` through `c8403f62fb92b0ae4f9e8e39edc82631fa4f90be`; the synthetic browser regression was pushed as `2140d580016c16212faff50c2fb6c91b3a239779`. README and roadmap-reference updates were also pushed. GitHub Foundation regression run `50122450257` completed successfully. The integration and prepared 6050 builds, bundle generation, and `node testing/6050.cjs` passed. No CT125 deployment or live PBX query occurred.
