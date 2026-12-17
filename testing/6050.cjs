@@ -29,6 +29,7 @@ await p.route("**/*", async r=>{
    return r.fulfill({json:{since:"2026-12-07T00:00:00Z",through:"2026-12-14T00:00:00Z",timezone:"America/Toronto",incoming:4,staff_answered:1,ivr_exit:1,unattended:1,unknown:1,heatmap}})
  }
  if(!url.pathname.startsWith("/api/"))return r.fulfill({status:404})
+ if(url.pathname.startsWith("/api/extensions/servers/1/demo0/")&&url.pathname.endsWith("/forwarding"))return r.fulfill({json:{extension:"101",forwarding:{all:{enabled:true,destination:"200"},busy:{enabled:false,destination:null},no_answer:{enabled:true,destination:"201"},not_registered:{enabled:false,destination:null}},follow_me:{enabled:true,profile_enabled:true,ignore_busy:true,incomplete:false,truncated:false,destinations:[{follow_me_destination:"202",follow_me_delay:0,follow_me_timeout:15,follow_me_order:1}]}}})
  if(url.pathname.startsWith("/api/inbound-destinations/")){
    inboundQueries.push(url.searchParams.get("domain"))
    if(inbound==="missing")return r.fulfill({status:404,json:{detail:"Not Found"}})
@@ -200,6 +201,15 @@ await p.getByText("Page 1").waitFor()
 await p.waitForTimeout(100)
 assert.equal(archiveQueries.at(-1).offset,"0")
 console.log("PASS MFA-gated tenant archive unavailable and populated states, filters and API query scope")
+await nav("Extensions")
+await p.getByRole("row").filter({hasText:"101"}).getByRole("button",{name:"View"}).click()
+await p.getByRole("button",{name:"Load routing settings"}).click()
+await p.getByText("all",{exact:true}).waitFor()
+await p.getByText("200",{exact:true}).waitFor()
+await p.getByText("201",{exact:true}).waitFor()
+await p.getByText("202",{exact:true}).waitFor()
+assert.equal(await p.getByText(/Ignore busy: Yes/).count(),1)
+console.log("PASS read-only extension forwarding and ordered Follow Me destinations")
 console.log("PASS inbound 404, 503, empty, populated, filters and domain scope")
 console.log("PASS 6050 release, server restriction and nested IVR navigation")
 }finally{await b.close()}
