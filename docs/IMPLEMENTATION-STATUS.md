@@ -277,3 +277,25 @@ has no HTTPS listener or trusted private certificate, so keep the current
 6050 preview on synthetic/test data and do not deploy the backend or enable
 call collection. The owner supplied evidence of archive presence; the
 read-only Proxmox API token cannot enumerate backup content.
+
+
+## VoIP Audit outcome wording accuracy · 2026-12-17
+
+The call-summary card previously said “Ended in IVR,” which overstated CDR
+evidence: an answered IVR leg without a staff answer does not reveal what the
+caller did in the menu, how long they waited, or whether another unclassified
+route was attempted. The isolated UI now labels this “IVR answered · no staff
+answer” and states the limitation. The JSON contract remains unchanged for
+compatibility. This is not a confirmed stuck-in-IVR count; menu/session events
+or reliable dwell-time evidence are needed for that classification.
+
+Verification passed: Vite/TypeScript builds for both isolated frontends,
+regenerated prepared 6050 bundle, and `node testing/6050.cjs` including an
+assertion for the new label and caveat. No CT125 publish, PBX query, reader
+grant, or call collection change occurred. Voicemail and call-summary features
+remain feature-branch work. Workflow `50047729960` for code commit
+`dfc1937b9faf02daf68bc86e22ad1021e119dd66` subsequently completed successfully.
+The label change is on `feature/rvm-consolidation-20261215`; the documentation
+checkpoint update will record the final branch head. Next isolated task:
+inspect allowed PBX catalog metadata for a reliable IVR interaction/event
+source before claiming a “stuck in IVR” metric. Keep CT125 unchanged.
