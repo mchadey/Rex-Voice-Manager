@@ -134,3 +134,13 @@ containers running; API and database healthchecks were healthy. This enables
 Docker-based development work on CT125. It does not provide Proxmox backup
 rights or a trusted certificate. No image was rebuilt, no service restarted,
 no migration ran, and collection remains disabled pending recovery and TLS.
+
+## Recovery/TLS recheck after Docker grant · 2026-12-16
+
+The Proxmox read-only audit still lists no CT125 backup on `local` or
+`Proxmox_Nas` and no restored guest. CT125 still listens on 6050 and SSH only;
+HTTPS has not been enabled. Docker group membership did not change the
+separate Proxmox backup permissions or provide a trusted certificate. Keep the
+live backend at migration 0003; do not deploy the staged 0007 API package or
+enable call collection until a Proxmox admin backup/isolated restore and a
+trusted `10.0.0.78` certificate are verified.
