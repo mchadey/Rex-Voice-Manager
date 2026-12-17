@@ -227,3 +227,26 @@ archive/summary suite, schema and tenant checks, strict TLS/read-only adapter
 tests, positive/negative grant assertions, rollback, and isolated database
 dump/restore. No PBX CDR rows or live grants were accessed. The reader grant
 has not been applied to VM123.
+
+
+## Read-only forwarding and Follow Me integration · 2026-12-17
+
+Inspected only PostgreSQL catalog metadata for the configured test PBX
+VM123 over the RVM adapter's TLS-verified, read-only connection. Confirmed
+native `v_extensions`, `v_follow_me`, and `v_follow_me_destinations` fields
+and current SELECT privileges; no extension, call, mailbox, or customer rows
+were read.
+
+Implemented admin-only, tenant-scoped forwarding inspection at
+`/api/extensions/servers/{sid}/{domain}/{extension}/forwarding` and added the
+extension-detail UI. The response includes four forward conditions plus
+ordered Follow Me destinations, capped at 100. It omits extension passwords,
+dial strings, prompts, voicemail data and media. Added a minimal, no-login
+reader grant and rollback script; it is staged only and has not been applied to
+VM123.
+
+Verification passed: `npm run build` for the isolated frontend and prepared
+6050 release, `node bundle.mjs`, `node testing/6050.cjs`, and
+`bash verify-build.sh`. Coverage includes synthetic tenant scope, ordering,
+secret projection, operator denial, role grant/rollback, 501 call legs, and
+isolated dump/restore. Nothing was deployed; no PBX grants or data were changed.
