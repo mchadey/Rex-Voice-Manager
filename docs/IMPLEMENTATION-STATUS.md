@@ -177,3 +177,16 @@ Current next task: complete the isolated call archive API-to-UI contract with
 synthetic fixtures and retain the live backup, TLS, and backend release gates
 before any CT125 deployment. The tested 6050 bundle remains local until a
 separately authorized release window.
+
+
+## Owner-reported CT125 backup · 2026-12-17
+
+The owner reports a completed CT125 backup and shared a Proxmox mobile
+configuration view showing CT125's root disk on `Proxmox_Nas`. The image does
+not show a backup archive name, timestamp, completion result, or a restore.
+Read-only Proxmox API checks identify CT125 as LXC 125 on pve1 but do not list
+a CT125 backup archive in `local` or `Proxmox_Nas` across the nodes. The
+backup is therefore not independently verified yet; a separate isolated
+restore remains required before data-changing deployment. Current CT125
+listeners are still SSH and HTTP 6050 only; no HTTPS listener was found. No
+application, database, PBX, or guest configuration was changed.
