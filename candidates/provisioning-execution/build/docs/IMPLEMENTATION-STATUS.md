@@ -489,8 +489,13 @@ PHP source reads, not runtime commands, DB writes or unrestricted sudo.
 
 Project: RVM. Local tree: this workspace's `build` (no Git metadata).
 Private preservation branch: `feature/provisioning-execution-20261225`.
-Parent: `9c48816de64b33b64453722cab3bb8c88e79e620`; candidate preservation push
-pending at this checkpoint. Local commit: unavailable. Preview URL:
+Parent: `9c48816de64b33b64453722cab3bb8c88e79e620`. Tested source preserved via
+the authenticated GitHub connector at pushed commit
+`61be2eb59e2607ea1fa4971cf980f87054dd948d`, under
+`candidates/provisioning-execution/`. Reviewed GitHub comparison: 110 added
+candidate files only; existing repository application files unchanged. The
+feature branch was advanced with an expected-head check and no force push.
+Local Git commit: unavailable (extracted tree). Preview URL:
 `http://10.0.0.78:6050`, unchanged and not freshly health-verified here.
 Next: inspect native handlers after source grant; implement and test native
 activation, credential handling and full object behavior against an isolated
