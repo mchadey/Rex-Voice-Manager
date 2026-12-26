@@ -131,11 +131,18 @@ if ((dry_run == 1)); then
     printf 'dry-run: would create role %s in database %s\n' "$DB_ROLE" "$DB_NAME"
     printf 'dry-run: would grant connector object access; tenant allowlist remains enforced by the connector\n'
     printf 'dry-run: would write %s\n' "$CONFIG_FILE"
+    if python3 -c 'import json,sys; sys.exit(0 if "native_activation" in json.load(open(sys.argv[1])) else 1)' "$manifest"; then
+        python3 "$(dirname -- "$manifest")/native-install.py" --manifest "$manifest" --source "$(dirname -- "$manifest")/native" --check
+    fi
     exit 0
 fi
 
 runuser -u postgres -- psql -XAt -d "$DB_NAME" -c 'SELECT 1' >/dev/null \
     || die "cannot connect to local PostgreSQL database $DB_NAME as postgres"
+
+if python3 -c 'import json,sys; sys.exit(0 if "native_activation" in json.load(open(sys.argv[1])) else 1)' "$manifest"; then
+    python3 "$(dirname -- "$manifest")/native-install.py" --manifest "$manifest" --source "$(dirname -- "$manifest")/native"
+fi
 
 if [[ -z "$connector_password" ]]; then
     connector_password="$(openssl rand -hex 32 2>/dev/null || od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"

@@ -35,6 +35,8 @@ Options:
   --mode MODE              self-hosted or saas (default: self-hosted)
   --tenant-domains CSV     Approved tenant domains, comma-separated
   --tenant-id ID           SaaS tenant/account identifier
+  --activation-public-key PATH  Manager Ed25519 public key (private key stays on manager)
+  --activation-source IP   Exact manager/VPN egress IP permitted for native SSH
   --bundle-output PATH     Local bundle path
   --remote-path PATH       Remote bundle path (default: /etc/rvm-connector/enrollment/connector.bundle)
   --provision              Run the PBX-side provisioning receiver after copying
@@ -92,6 +94,8 @@ manager_token="${RVM_CONNECTOR_ENROLLMENT_TOKEN:-}"
 allow_insecure_http="${RVM_ALLOW_INSECURE_HTTP:-0}"
 no_copy=0
 dry_run=0
+activation_key=""
+activation_source=""
 
 while (($#)); do
     case "$1" in
@@ -102,6 +106,8 @@ while (($#)); do
         --mode) [[ $# -ge 2 ]] || die "--mode requires a value"; connector_mode="$2"; shift 2 ;;
         --tenant-domains) [[ $# -ge 2 ]] || die "--tenant-domains requires a value"; tenant_domains="$2"; shift 2 ;;
         --tenant-id) [[ $# -ge 2 ]] || die "--tenant-id requires a value"; saas_tenant_id="$2"; shift 2 ;;
+        --activation-public-key) [[ $# -ge 2 ]] || die "--activation-public-key requires a path"; activation_key="$2"; shift 2 ;;
+        --activation-source) [[ $# -ge 2 ]] || die "--activation-source requires an IP"; activation_source="$2"; shift 2 ;;
         --bundle-output) [[ $# -ge 2 ]] || die "--bundle-output requires a value"; bundle_output="$2"; shift 2 ;;
         --remote-path) [[ $# -ge 2 ]] || die "--remote-path requires a value"; remote_path="$2"; shift 2 ;;
         --provision) provision_now=1; shift ;;
@@ -249,6 +255,26 @@ EOF
 
 install -m 0750 "$SCRIPT_DIR/rvm-connector-provision.sh" "$workdir/provision.sh"
 bundle_files=(manifest.json README.txt provision.sh)
+if [[ -n "$activation_key" || -n "$activation_source" ]]; then
+    [[ -f "$activation_key" && -n "$activation_source" ]] || die "native activation requires a public key file and source IP"
+    install -m 0750 "$SCRIPT_DIR/rvm-native-install.py" "$workdir/native-install.py"
+    install -d -m 0750 "$workdir/native"
+    for native_file in NativeActivation.php FusionPbxRuntime.php ActivationService.php activate.php; do
+        install -m 0644 "$SCRIPT_DIR/../connector/$native_file" "$workdir/native/$native_file"
+    done
+    python3 - "$workdir/manifest.json" "$activation_key" "$activation_source" <<'PY'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+data = json.loads(path.read_text())
+parts = pathlib.Path(sys.argv[2]).read_text().split()
+if len(parts) < 2 or parts[0] != 'ssh-ed25519':
+    raise SystemExit('Expected an Ed25519 public key, not a private key')
+data['native_activation'] = {'public_key': ' '.join(parts[:2]), 'source_ip': sys.argv[3]}
+path.write_text(json.dumps(data, indent=2) + '\n')
+PY
+    python3 "$workdir/native-install.py" --manifest "$workdir/manifest.json" --source "$workdir/native" --check
+    bundle_files+=(native-install.py native)
+fi
 if [[ -f "$workdir/credentials.env" ]]; then
     bundle_files+=(credentials.env)
 fi

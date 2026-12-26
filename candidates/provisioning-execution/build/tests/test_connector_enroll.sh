@@ -104,4 +104,24 @@ if $SCRIPT --pbx-address '10.0.0.9;touch /tmp/rvm-bad' --no-copy >/dev/null 2>&1
     exit 1
 fi
 
-echo "connector enrollment bundle tests passed"
+python3 - "$TMP/native.pub" <<'PY'
+import base64, pathlib, sys
+raw = b'\0\0\0\x0bssh-ed25519\0\0\0\x20' + bytes(range(32))
+pathlib.Path(sys.argv[1]).write_text('ssh-ed25519 ' + base64.b64encode(raw).decode() + ' synthetic-test\n')
+PY
+$SCRIPT --pbx-address 10.0.0.9 --tenant-domains alpha.example \
+    --activation-public-key "$TMP/native.pub" --activation-source 192.0.2.10 \
+    --bundle-output "$TMP/native.bundle" --no-copy >/dev/null
+mkdir "$TMP/native-extracted"
+tar -xzf "$TMP/native.bundle" -C "$TMP/native-extracted"
+test -s "$TMP/native-extracted/native/activate.php"
+test -s "$TMP/native-extracted/native-install.py"
+bash "$TMP/native-extracted/provision.sh" --manifest "$TMP/native-extracted/manifest.json" --dry-run \
+    | grep -F 'PASS native manifest' >/dev/null
+if $SCRIPT --pbx-address 10.0.0.9 --tenant-domains alpha.example \
+    --activation-public-key "$TMP/native.pub" --activation-source '192.0.2.0/24' \
+    --bundle-output "$TMP/rejected.bundle" --no-copy >/dev/null 2>&1; then
+    echo 'Native bundle accepted a network instead of an exact source IP' >&2
+    exit 1
+fi
+echo "connector enrollment and native payload bundle tests passed"

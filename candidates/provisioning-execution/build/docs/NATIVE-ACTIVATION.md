@@ -24,9 +24,9 @@ private key at `/run/secrets/rvm-activation-{server_id}` readable by the API
 user only, plus pinned `/run/secrets/rvm-activation-known_hosts`. No secrets
 belong in this repository. SSH host verification has no insecure fallback.
 
-## Host installation contract — not installed
+## Host installation — implemented, not installed on a PBX
 
-The pending installer must deploy the PHP files outside the web root with
+`scripts/rvm-native-install.py` deploys the PHP files outside the web root with
 root ownership, provide root-owned `/etc/rvm-connector/native.json` containing
 an explicit `enabled` boolean and `tenant_domains` list, and create a protected
 `/var/lib/rvm-connector/activations` journal owned by the runtime identity.
@@ -34,7 +34,17 @@ The transport expects the `rvm_connector` SSH identity with a forced command
 for `rvm-activate`, forwarding/PTY disabled, and a source-address restriction.
 The host entry point must run under the native application identity through
 one exact root-owned launcher, not unrestricted sudo or a general PHP command.
-The installer, key enrollment and bundle integration are still pending.
+The enrollment bundle now accepts `--activation-public-key PATH` and
+`--activation-source IP`, includes the native payload and invokes its installer
+through the receiver. Only the public key enters the bundle. SaaS deployments
+must specify their fixed manager/VPN egress IP; this does not configure public
+network exposure. Automatic manager-side key creation/mounting and pinned host
+key enrollment remain pending.
+
+The installer validates PHP syntax and the sudoers fragment, installs one
+exact no-argument launcher, rejects scope/key changes on repeat installation,
+and creates a disabled configuration. It does not restart services or run
+native operations. Installation must not be mistaken for verified provisioning.
 
 `activate.php` bootstraps FusionPBX only after persisting the attempt. The
 synthetic tests never invoke that bootstrap. A prior running record becomes
@@ -49,7 +59,7 @@ The application suite covers migration 0013, review gates, concurrent requests,
 strict SSH options, response scope, key permissions and synthetic restore.
 Browser tests cover activation controls at 390px and 1280px.
 
-Before any live enablement: finish the scoped installer, verify a current
+Before any live enablement: finish manager-side enrollment, verify a current
 recovery point and isolated PBX restore, exercise real native handlers and
 telephone acceptance, then verify CT125 deployment and rollback. Extension
 and voicemail credentials, parent IVR/ring-group XML, destinations, dialplans,

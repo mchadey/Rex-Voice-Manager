@@ -534,3 +534,19 @@ health-verified in this milestone. No live PBX database or runtime changes.
 Next: implement the scoped installer/bundle and enrollment, then isolated
 native/telephone acceptance with a verified recovery point. See
 `NATIVE-ACTIVATION.md` for configuration, limitations and remaining work.
+
+## Native installer and enrollment payload — 2026-12-26
+
+Full provisioning remains the highest-priority RVM deliverable. Added the
+scoped native installer and bundled it through enrollment public-key/source-IP
+options. The private key never enters the bundle. Native configuration starts
+disabled pending acceptance; existing active configurations and key changes
+are refused rather than silently overwritten.
+
+Verified shell syntax, ShellCheck, bundle content and invalid source rejection.
+Built and ran `rvm-native-install-test:20261226` without network access: real
+user creation, exact sudoers validation, repeat installation, root escalation
+denial, extra-argument denial, forced-command rejection and disabled bootstrap
+checks all passed. No test PBX/CT125 installation or runtime change occurred.
+Manager key creation/mounting, pinned host enrollment, remaining native object
+handlers/credentials, isolated restore and live telephone acceptance remain.
