@@ -70,7 +70,7 @@ writer_tests["run"]()
 def sql(statement):
     with db.engine.begin() as conn:
         return conn.execute(text(statement))
-assert sql("SELECT version_num FROM alembic_version").scalar_one() == "0012"
+assert sql("SELECT version_num FROM alembic_version").scalar_one() == "0013"
 sql("UPDATE rex_auth_audit SET created_at=now()-interval '6 minutes' WHERE event='login_failed'")
 req("/api/auth/login", 200, ctx["creds"])
 assert req("/api/pbx/servers", 200) == []
@@ -110,7 +110,7 @@ exec(compile(directory_suite, "directory_integration.py", "exec"))
 sql("UPDATE rex_users SET active=false WHERE username='ci_admin'")
 req("/api/auth/me", 401)
 assert sql("SELECT count(*) FROM rex_auth_audit WHERE event='login'").scalar_one() > 0
-print("PASS migration 0012, registry permissions, deferred MFA and disabled session/audit")
+print("PASS migration 0013, registry permissions, deferred MFA and disabled session/audit")
 PY
 } | docker_local run -i "${limits[@]}" --network "container:$db" --user 10001 \
  -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" -e RVM_SETUP_TOKEN="$(openssl rand -hex 24)" \
@@ -143,5 +143,5 @@ docker_local exec "$db" pg_dump -U rex -Fc rex |
 docker_local exec "$db" psql -XAt -v ON_ERROR_STOP=1 -U rex -d rex_restore_test -c \
    "SELECT version_num, (SELECT count(*) FROM rex_mfa), (SELECT count(*) FROM rex_directory_grants),
    (SELECT count(*) FROM rex_auth_audit WHERE event='mfa_enabled')  , (SELECT count(*) FROM rex_call_legs) FROM alembic_version" |
-   grep -Fx '0012|1|0|1|501'
+   grep -Fx '0013|1|0|1|501'
 echo 'PASS isolated synthetic dump and restore'

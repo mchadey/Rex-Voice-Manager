@@ -2,7 +2,7 @@
 import json
 import re
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -11,7 +11,7 @@ from sqlalchemy import text
 from .auth import audit, guard
 from .db import engine
 from .pbx import admin
-from . import connectors, writer_adapter
+from . import connectors, writer_adapter, native_activation
 from .pbx_registry import get_row
 
 router = APIRouter(prefix="/api/change-requests")
@@ -58,7 +58,8 @@ def capabilities():
                              "required": ["domain_name"],
                              "fields": ["domain_name", "domain_description", "domain_enabled"],
                              "operations": ["create"]}],
-            "activation_available": False}
+            "activation_available": native_activation.enabled(),
+            "activation_objects": list(native_activation.OBJECTS) if native_activation.enabled() else []}
 
 
 @router.get("", dependencies=[Depends(admin)])
@@ -68,9 +69,10 @@ def listing(status: str | None = Query(None, pattern="^(pending|approved|rejecte
         rows = conn.execute(text("""
             SELECT id,server_id,domain_uuid,requested_by,action,reason,payload,status,
                    decided_by,decision_note,created_at,decided_at,server_revision,
-                   (SELECT state FROM rex_provisioning_executions e WHERE e.request_id=rex_change_requests.id) AS execution_state
+                   COALESCE((SELECT state FROM rex_native_activations n WHERE n.request_id=rex_change_requests.id),
+                            (SELECT state FROM rex_provisioning_executions e WHERE e.request_id=rex_change_requests.id)) AS execution_state
             FROM rex_change_requests
-            WHERE (:status IS NULL OR status=:status)
+            WHERE (CAST(:status AS text) IS NULL OR status=:status)
             ORDER BY created_at DESC,id DESC LIMIT :limit
         """), {"status": status, "limit": limit}).mappings().all()
     return {"requests": [dict(row) for row in rows], "count": len(rows)}
@@ -212,3 +214,58 @@ def execute(request_id: int, user=Depends(admin)):
                                        "result": json.dumps(result)})
         audit(conn, f"provisioning_{state}:{request_id}", user["username"])
     return execution_status(request_id)
+
+
+@router.get("/{request_id}/activation", dependencies=[Depends(admin)])
+def activation_status(request_id: int):
+    with engine.connect() as conn:
+        result = conn.execute(text("SELECT * FROM rex_native_activations WHERE request_id=:id"),
+                              {"id": request_id}).mappings().first()
+    if result is None:
+        raise HTTPException(404, "No activation recorded")
+    return dict(result)
+
+
+@router.post("/{request_id}/activate", dependencies=[Depends(guard)])
+def activate_request(request_id: int, user=Depends(admin)):
+    with engine.begin() as conn:
+        request = conn.execute(text("SELECT * FROM rex_change_requests WHERE id=:id FOR UPDATE"),
+                               {"id": request_id}).mappings().first()
+        if request is None:
+            raise HTTPException(404, "Change request not found")
+        previous = conn.execute(text("SELECT * FROM rex_native_activations WHERE request_id=:id"),
+                                {"id": request_id}).mappings().first()
+        if previous:
+            return dict(previous)
+        written = conn.execute(text("SELECT * FROM rex_provisioning_executions WHERE request_id=:id"),
+                               {"id": request_id}).mappings().first()
+        kind = request["action"].split(".")[0]
+        if (request["status"] != "approved" or not written or written["state"] != "pending_activation"
+                or kind not in native_activation.OBJECTS):
+            raise HTTPException(409, "This request is not eligible for native activation")
+        row = get_row(conn, request["server_id"])
+        if row["revision"] != request["server_revision"]:
+            raise HTTPException(409, "Server configuration changed; inspect the saved PBX change")
+        native_activation.configuration(row)
+        try:
+            identifier = UUID(str((written["result"] or {}).get("id")))
+        except (ValueError, TypeError):
+            raise HTTPException(409, "Saved PBX object identifier is unavailable; inspect the write outcome")
+        activation_id = uuid4()
+        conn.execute(text("""INSERT INTO rex_native_activations
+            (request_id,activation_id,executed_by,state) VALUES (:id,:activation,:user,'running')"""),
+            {"id": request_id, "activation": activation_id, "user": user["username"]})
+        audit(conn, f"native_activation_started:{request_id}", user["username"])
+    try:
+        result = connectors._run_writer(row, lambda _: native_activation.activate(
+            row, activation_id, kind, request["domain_uuid"], identifier))
+        state = "runtime_refresh_completed"
+    except Exception:
+        result = {"message": "Native activation outcome is unverified; inspect before retrying."}
+        state = "outcome_unknown"
+    with engine.begin() as conn:
+        conn.execute(text("""UPDATE rex_native_activations SET state=:state,
+            result=CAST(:result AS jsonb),finished_at=now() WHERE request_id=:id"""),
+            {"id": request_id, "state": state, "result": json.dumps(result)})
+        audit(conn, f"native_activation_{state}:{request_id}", user["username"])
+    return activation_status(request_id)

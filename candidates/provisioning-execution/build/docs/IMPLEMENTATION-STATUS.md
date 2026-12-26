@@ -501,3 +501,36 @@ Next: inspect native handlers after source grant; implement and test native
 activation, credential handling and full object behavior against an isolated
 PBX restore, then promote with recovery verification. Full provisioning and
 production readiness remain incomplete.
+
+## Native activation app/service milestone — 2026-12-26
+
+The exact-file source-read grant is now verified working on VM123. The prior
+source-access blocker is resolved. Reviewed native handlers informed a bounded
+IVR-option and ring-group-member activation implementation; other objects
+still require native generation and credential handling.
+
+Added pure PHP activation planning, a file-cache/native event binding, a
+durable host journal and a CLI host entry point. Added migration 0013, strict
+pinned SSH transport, approved-request activation endpoints and capability-
+gated UI controls. A PostgreSQL null-parameter typing error in unfiltered
+change-request listing was exposed by the new tests and fixed.
+
+Passed: three isolated PHP suites on the test host (no native bootstrap),
+application SQL/HTTP regression suite including concurrent/repeated activation,
+SSH transport scope and key checks, migration 0013 synthetic dump/restore,
+TypeScript/Vite build and synthetic browser workflows at 390px/1280px.
+API image `rvm-native-activation:20261226` built successfully with openssh-client;
+image manifest `f560a992e9f0a6a05fbf0d3bfbe8e45aac9f2449efd3ba89c7b29b8c6ce51743`.
+
+Workspace: `/home/codex/Documents/Codex/2026-12-13/i-want-us-to-proceed-with`.
+Local Git SHA: unavailable (extracted workspace, no Git metadata).
+Preservation branch: `feature/provisioning-execution-20261225`, candidate path
+`candidates/provisioning-execution/`. Previous verified remote SHA:
+`960df5ddeb4a489af1acfc8fdb6d2c0cc7f5e2c4`; new SHA recorded after push.
+Changed scope: connector PHP, activation API/migration, provisioning frontend,
+targeted tests, API Dockerfile and these documents.
+Deployment: not deployed; CT125 URL remains `http://10.0.0.78:6050`, not
+health-verified in this milestone. No live PBX database or runtime changes.
+Next: implement the scoped installer/bundle and enrollment, then isolated
+native/telephone acceptance with a verified recovery point. See
+`NATIVE-ACTIVATION.md` for configuration, limitations and remaining work.
